@@ -130,6 +130,27 @@ const now = () => new Date().toISOString();
 
 // --------------------------------------------------------------------- store
 
+interface DeliveryRow {
+  id: number;
+  created_at: string;
+  order_id: number;
+  kind: string;
+  address: string;
+  phone: string;
+  notes: string;
+  handled: number;
+}
+
+const toDelivery = (r: DeliveryRow) => ({
+  id: r.id,
+  createdAt: r.created_at,
+  kind: r.kind,
+  address: r.address,
+  phone: r.phone,
+  notes: r.notes,
+  handled: r.handled === 1,
+});
+
 export function d1Store(db: D1Database): DataStore {
   const all = async <T>(sql: string, ...params: unknown[]) =>
     (await db.prepare(sql).bind(...params).all<T>()).results;
@@ -467,22 +488,59 @@ export function d1Store(db: D1Database): DataStore {
     },
 
     async deliveryRequests(orderId) {
-      const rows = await all<{
-        id: number;
-        created_at: string;
-        kind: string;
-        address: string;
-        phone: string;
-        notes: string;
-      }>("SELECT * FROM delivery_requests WHERE order_id = ? ORDER BY id DESC", orderId);
+      const rows = await all<DeliveryRow>(
+        "SELECT * FROM delivery_requests WHERE order_id = ? ORDER BY id DESC",
+        orderId,
+      );
+      return rows.map(toDelivery);
+    },
+
+    async deliveryJobs() {
+      const rows = await all<
+        DeliveryRow & {
+          r_name: string | null;
+          r_phone: string | null;
+          packages: number;
+          paid: number;
+          received: number;
+          status: ShipmentStatus;
+          destination: City;
+        }
+      >(
+        `SELECT d.*, r.name AS r_name, r.phone AS r_phone, o.packages, o.paid, o.received,
+                s.status, s.destination
+           FROM delivery_requests d
+           JOIN orders o ON o.id = d.order_id
+           JOIN shipments s ON s.id = o.shipment_id
+           LEFT JOIN receivers r ON r.id = o.receiver_id
+          ORDER BY d.handled, d.id DESC
+          LIMIT 500`,
+      );
       return rows.map((r) => ({
-        id: r.id,
-        createdAt: r.created_at,
-        kind: r.kind,
-        address: r.address,
-        phone: r.phone,
-        notes: r.notes,
+        ...toDelivery(r),
+        orderId: r.order_id,
+        receiverName: r.r_name ?? "",
+        receiverPhone: r.r_phone ?? "",
+        packages: r.packages,
+        paid: r.paid === 1,
+        received: r.received === 1,
+        status: r.status,
+        to: r.destination,
       }));
+    },
+
+    async openDeliveryCount() {
+      const row = await first<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM delivery_requests d JOIN orders o ON o.id = d.order_id WHERE d.handled = 0",
+      );
+      return row?.n ?? 0;
+    },
+
+    async setDeliveryHandled(id, handled) {
+      await db
+        .prepare("UPDATE delivery_requests SET handled = ? WHERE id = ?")
+        .bind(handled ? 1 : 0, id)
+        .run();
     },
 
     async logEmail(entry) {

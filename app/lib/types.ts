@@ -141,6 +141,19 @@ export interface DeliveryRequest {
   address: string;
   phone: string;
   notes: string;
+  handled: boolean;
+}
+
+/** A delivery request with what staff need to arrange it. */
+export interface DeliveryJob extends DeliveryRequest {
+  orderId: number;
+  receiverName: string;
+  receiverPhone: string;
+  packages: number;
+  paid: boolean;
+  received: boolean;
+  status: ShipmentStatus;
+  to: City;
 }
 
 export interface EmailRecord {

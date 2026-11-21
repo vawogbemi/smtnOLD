@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Alert,
   Anchor,
+  Badge,
   Button,
   CopyButton,
   Group,
@@ -288,9 +289,14 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
           ) : (
             deliveries.map((d) => (
               <Stack key={d.id} gap={2} py={8} style={{ borderTop: "1px solid var(--line)" }}>
-                <Text fw={700}>
-                  {d.kind} · {d.phone}
-                </Text>
+                <Group gap={8}>
+                  <Text fw={700}>
+                    {d.kind} · {d.phone}
+                  </Text>
+                  <Badge size="sm" color={d.handled ? "green" : "blue"} variant="light">
+                    {d.handled ? "Done" : "To do"}
+                  </Badge>
+                </Group>
                 {d.address && <Text fz="sm">{d.address}</Text>}
                 {d.notes && <Text fz="sm" className="muted">{d.notes}</Text>}
                 <Text fz="xs" className="muted">

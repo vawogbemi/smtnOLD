@@ -601,3 +601,30 @@ a {
 .list-item .row > :not(:first-child) {
   flex-shrink: 0;
 }
+
+/* Deliveries */
+.delivery {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 18px 20px;
+  border-top: 1px solid var(--line);
+}
+.delivery:first-child {
+  border-top: 0;
+}
+.delivery[data-done] {
+  background: #fafafa;
+}
+.delivery[data-done] > :first-child {
+  opacity: 0.6;
+}
+.delivery-note {
+  border-left: 3px solid var(--blue);
+  padding-left: 10px;
+}
+@media (max-width: 640px) {
+  .delivery {
+    flex-direction: column;
+  }
+}

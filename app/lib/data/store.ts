@@ -1,6 +1,7 @@
 import type {
   Box,
   Customer,
+  DeliveryJob,
   DeliveryRequest,
   EmailRecord,
   CustomerSummary,
@@ -44,8 +45,12 @@ export interface DataStore {
   findCustomerByPhone(phone: string): Promise<Customer | null>;
   ordersForCustomer(id: number): Promise<OrderWithShipment[]>;
   updateCustomer(id: number, patch: { name: string; email: string; phone: string }): Promise<"ok" | "phone-taken">;
-  addDeliveryRequest(request: Omit<DeliveryRequest, "id" | "createdAt"> & { orderId: number }): Promise<void>;
+  addDeliveryRequest(request: Omit<DeliveryRequest, "id" | "createdAt" | "handled"> & { orderId: number }): Promise<void>;
   deliveryRequests(orderId: number): Promise<DeliveryRequest[]>;
+  /** Every delivery request, newest first, open ones before done ones. */
+  deliveryJobs(): Promise<DeliveryJob[]>;
+  openDeliveryCount(): Promise<number>;
+  setDeliveryHandled(id: number, handled: boolean): Promise<void>;
   logEmail(entry: { to: string; subject: string; html: string; text: string; status: EmailRecord["status"]; error?: string }): Promise<void>;
   emails(limit: number): Promise<EmailRecord[]>;
   isEmpty(): Promise<boolean>;

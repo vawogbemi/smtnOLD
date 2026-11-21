@@ -1,4 +1,4 @@
-import { ActionIcon, Avatar, Group, Kbd, Stack, Text, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Avatar, Badge, Group, Kbd, Stack, Text, UnstyledButton } from "@mantine/core";
 import { Spotlight, spotlight, type SpotlightActionData } from "@mantine/spotlight";
 import {
   IconFileImport,
@@ -9,6 +9,7 @@ import {
   IconPlus,
   IconSearch,
   IconTruck,
+  IconTruckDelivery,
   IconUsers,
 } from "@tabler/icons-react";
 import { Form, NavLink, Outlet, useNavigate } from "react-router";
@@ -21,10 +22,15 @@ import type { Route } from "./+types/dashboard";
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStaff(request);
   const db = await getDb(request);
-  const [customers, orders] = await Promise.all([db.listCustomers(), db.recentOrders(200)]);
+  const [customers, orders, openDeliveries] = await Promise.all([
+    db.listCustomers(),
+    db.recentOrders(200),
+    db.openDeliveryCount(),
+  ]);
   return {
     user,
     demo: isDemo(request),
+    openDeliveries,
     search: {
       customers: customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone })),
       orders: orders.map((o) => ({
@@ -42,12 +48,13 @@ const NAV = [
   { to: "/dashboard/new", label: "New order", icon: IconPlus },
   { to: "/dashboard/shipments", label: "Shipments", icon: IconTruck },
   { to: "/dashboard/customers", label: "Customers", icon: IconUsers },
+  { to: "/dashboard/deliveries", label: "Deliveries", icon: IconTruckDelivery },
   { to: "/dashboard/import", label: "Import", icon: IconFileImport },
   { to: "/dashboard/outbox", label: "Emails", icon: IconMail },
 ];
 
 export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
-  const { user, demo, search } = loaderData;
+  const { user, demo, search, openDeliveries } = loaderData;
   const navigate = useNavigate();
 
   const actions: SpotlightActionData[] = [
@@ -116,6 +123,11 @@ export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
             >
               <item.icon size={19} stroke={1.8} />
               {item.label}
+              {item.to === "/dashboard/deliveries" && openDeliveries > 0 && (
+                <Badge size="sm" circle variant="white" color="blue" ml="auto" aria-label={`${openDeliveries} to do`}>
+                  {openDeliveries}
+                </Badge>
+              )}
             </NavLink>
           ))}
           <Stack mt="auto" gap={8} px={8}>

@@ -147,6 +147,20 @@ export async function seedDemo(db: D1Database) {
         shipping,
         clearance,
       );
+      // A few sample delivery requests on orders that have arrived.
+      if (status >= 3 && (i === 1 || i === 2)) {
+        const kind = ["Our driver", "Courier", "Uber"][(orderId + i) % 3];
+        q(
+          "INSERT INTO delivery_requests (order_id, created_at, kind, address, phone, notes, handled) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          orderId,
+          daysAgo(i, 9 + i),
+          kind,
+          kind === "Uber" ? "" : ["14 Admiralty Way, Lekki Phase 1, Lagos", "7 Allen Avenue, Ikeja, Lagos"][i % 2],
+          rPhone,
+          i === 1 ? "Call when you're at the gate." : "",
+          status === 4 && i === 2 ? 1 : 0,
+        );
+      }
       for (const [number, l, w, h, kg] of boxes) {
         q(
           "INSERT INTO boxes (order_id, number, length, width, height, weight) VALUES (?, ?, ?, ?, ?, ?)",
