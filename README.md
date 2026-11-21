@@ -56,10 +56,13 @@ Never set `DEMO` in production. Its local-only features also only work on localh
 ## Moving the old Supabase data
 
 `scripts/export-supabase.mjs` only reads from Supabase (GET requests) and
-writes a SQL file. Order ids are kept, so old links keep working.
+writes a SQL file. Order ids are kept, so old links keep working. It reads
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE` from the old app's `.env`. If that
+key was rotated, get a new one in Supabase: Project Settings → API Keys →
+Secret keys (or the service_role key under Legacy API keys).
 
 ```bash
-SUPABASE_URL=... SUPABASE_SERVICE_ROLE=... node scripts/export-supabase.mjs > supabase-export.sql
+node --env-file=.env scripts/export-supabase.mjs > supabase-export.sql
 npx wrangler d1 execute smtnold --remote --file supabase-export.sql
 ```
 

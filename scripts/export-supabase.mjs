@@ -3,8 +3,9 @@
 // READ-ONLY: this script only sends GET requests to Supabase. It writes a SQL
 // file; nothing reaches D1 until you run the wrangler command it prints.
 //
-//   SUPABASE_URL=https://xxxx.supabase.co SUPABASE_SERVICE_ROLE=... \
-//     node scripts/export-supabase.mjs > supabase-export.sql
+//   node --env-file=.env scripts/export-supabase.mjs > supabase-export.sql
+//
+// (.env holds SUPABASE_URL and SUPABASE_SERVICE_ROLE from the old app.)
 //   npx wrangler d1 execute smtnold --remote --file supabase-export.sql
 //
 // Ids are kept, so old tracking links (/o/<id>) keep working.
@@ -12,7 +13,7 @@
 const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
 const key = process.env.SUPABASE_SERVICE_ROLE;
 if (!url || !key) {
-  console.error("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE.");
+  console.error("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE (or run with --env-file=.env).");
   process.exit(1);
 }
 
@@ -22,7 +23,13 @@ async function fetchAll(table) {
   for (let from = 0; ; from += page) {
     const res = await fetch(`${url}/rest/v1/${table}?select=*&order=id.asc`, {
       method: "GET",
-      headers: { apikey: key, Authorization: `Bearer ${key}`, Range: `${from}-${from + page - 1}` },
+      headers: {
+        apikey: key,
+        // Legacy service_role keys are JWTs and go in Authorization too;
+        // newer sb_secret_ keys are sent as apikey only.
+        ...(key.startsWith("sb_") ? {} : { Authorization: `Bearer ${key}` }),
+        Range: `${from}-${from + page - 1}`,
+      },
     });
     if (!res.ok) throw new Error(`${table}: ${res.status} ${await res.text()}`);
     const batch = await res.json();
