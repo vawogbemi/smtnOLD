@@ -1,4 +1,4 @@
-import { Anchor, Burger, Container, Drawer, Group, Stack, Text } from "@mantine/core";
+import { Anchor, Burger, Button, Container, Drawer, Group, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { NavLink, Link } from "react-router";
 
@@ -18,14 +18,19 @@ export function SiteHeader() {
           <Link to="/" aria-label="SMTN Cargo home" style={{ display: "flex" }}>
             <img src="/logo.png" alt="" width={56} height={56} style={{ margin: "-4px 0" }} />
           </Link>
-          <Group gap={4} className="site-nav" visibleFrom="sm" component="nav">
-            {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} prefetch="intent">
-                {item.label}
-              </NavLink>
-            ))}
+          <Group gap={4} wrap="nowrap">
+            <Group gap={4} className="site-nav" visibleFrom="sm" component="nav">
+              {NAV.map((item) => (
+                <NavLink key={item.to} to={item.to} prefetch="intent">
+                  {item.label}
+                </NavLink>
+              ))}
+            </Group>
+            <Button component={Link} to="/account" size="sm" ml={8}>
+              Sign in
+            </Button>
+            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" aria-label="Open menu" ml={4} />
           </Group>
-          <Burger opened={opened} onClick={toggle} hiddenFrom="sm" aria-label="Open menu" />
         </Group>
       </Container>
       <Drawer opened={opened} onClose={close} hiddenFrom="sm" size="xs" position="right">

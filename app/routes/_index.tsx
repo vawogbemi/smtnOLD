@@ -71,6 +71,9 @@ export default function Home() {
               </Button>
             </Form>
             <Group gap="lg">
+              <Button component={Link} to="/form" variant="white" color="dark" size="sm">
+                Fill in your drop-off form
+              </Button>
               <Anchor component={Link} to="/pricing" c="white" fw={600} underline="always">
                 See prices
               </Anchor>

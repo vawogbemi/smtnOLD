@@ -2,3 +2,6 @@ User-agent: *
 Disallow: /dashboard
 Disallow: /login
 Disallow: /tracking/
+Disallow: /account
+Disallow: /sign-in
+Disallow: /sign-up

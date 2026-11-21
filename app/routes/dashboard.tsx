@@ -1,6 +1,7 @@
 import { ActionIcon, Avatar, Badge, Group, Kbd, Stack, Text, UnstyledButton } from "@mantine/core";
 import { Spotlight, spotlight, type SpotlightActionData } from "@mantine/spotlight";
 import {
+  IconClipboardList,
   IconFileImport,
   IconHome,
   IconLogout,
@@ -14,6 +15,8 @@ import {
 } from "@tabler/icons-react";
 import { Form, NavLink, Outlet, useNavigate } from "react-router";
 import { requireStaff } from "~/lib/auth.server";
+import { cf } from "~/lib/context.server";
+import { customerApp } from "~/lib/data/customer-app.server";
 import { getDb } from "~/lib/data/index.server";
 import { isDemo } from "~/lib/env.server";
 import { CITY, referenceCode } from "~/lib/format";
@@ -22,15 +25,17 @@ import type { Route } from "./+types/dashboard";
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStaff(request);
   const db = await getDb(request);
-  const [customers, orders, openDeliveries] = await Promise.all([
+  const [customers, orders, openDeliveries, waitingDropoffs] = await Promise.all([
     db.listCustomers(),
     db.recentOrders(200),
     db.openDeliveryCount(),
+    customerApp(cf.env.DB).waitingCount(),
   ]);
   return {
     user,
     demo: isDemo(request),
     openDeliveries,
+    waitingDropoffs,
     search: {
       customers: customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone })),
       orders: orders.map((o) => ({
@@ -49,12 +54,14 @@ const NAV = [
   { to: "/dashboard/shipments", label: "Shipments", icon: IconTruck },
   { to: "/dashboard/customers", label: "Customers", icon: IconUsers },
   { to: "/dashboard/deliveries", label: "Deliveries", icon: IconTruckDelivery },
+  { to: "/dashboard/dropoffs", label: "Drop-offs", icon: IconClipboardList },
   { to: "/dashboard/import", label: "Import", icon: IconFileImport },
   { to: "/dashboard/outbox", label: "Emails", icon: IconMail },
 ];
 
 export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
-  const { user, demo, search, openDeliveries } = loaderData;
+  const { user, demo, search, openDeliveries, waitingDropoffs } = loaderData;
+  const counts: Record<string, number> = { "/dashboard/deliveries": openDeliveries, "/dashboard/dropoffs": waitingDropoffs };
   const navigate = useNavigate();
 
   const actions: SpotlightActionData[] = [
@@ -123,9 +130,9 @@ export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
             >
               <item.icon size={19} stroke={1.8} />
               {item.label}
-              {item.to === "/dashboard/deliveries" && openDeliveries > 0 && (
-                <Badge size="sm" circle variant="white" color="blue" ml="auto" aria-label={`${openDeliveries} to do`}>
-                  {openDeliveries}
+              {(counts[item.to] ?? 0) > 0 && (
+                <Badge size="sm" circle variant="white" color="blue" ml="auto" aria-label={`${counts[item.to]} waiting`}>
+                  {counts[item.to]}
                 </Badge>
               )}
             </NavLink>

@@ -21,6 +21,8 @@ import { redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import { PageHeader } from "~/components/dash";
 import { PhoneField, RouteText } from "~/components/shipping";
 import { requireStaff } from "~/lib/auth.server";
+import { cf } from "~/lib/context.server";
+import { customerApp } from "~/lib/data/customer-app.server";
 import { getDb } from "~/lib/data/index.server";
 import { settings } from "~/lib/env.server";
 import { CITY, isPhone } from "~/lib/format";
@@ -44,16 +46,27 @@ export const meta: Route.MetaFunction = () => [{ title: "New order — SMTN Carg
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireStaff(request);
-  return null;
+  // Opened from a customer's drop-off QR code: start from what they filled in.
+  const code = new URL(request.url).searchParams.get("dropoff");
+  if (!code) return { dropoff: null, dropoffError: null };
+  const dropoff = await customerApp(cf.env.DB).dropoffByCode(code);
+  if (!dropoff) return { dropoff: null, dropoffError: `No drop-off form with code ${code.toUpperCase()}.` };
+  if (dropoff.status === "done" && dropoff.orderId) throw redirect(`/dashboard/orders/${dropoff.orderId}`);
+  if (dropoff.status !== "waiting") return { dropoff: null, dropoffError: `The customer cancelled drop-off ${dropoff.code}.` };
+  return { dropoff, dropoffError: null };
 }
 
 export async function action({ request }: Route.ActionArgs) {
   await requireStaff(request);
-  const { input, errors } = validateOrder((await request.json()) as Record<string, unknown>);
+  const body = (await request.json()) as Record<string, unknown>;
+  const { input, errors } = validateOrder(body);
   if (!input) return { errors };
 
   const db = await getDb(request);
   const order = await db.createOrder(input);
+  if (typeof body.dropoff === "string" && body.dropoff) {
+    await customerApp(cf.env.DB).completeDropoff(body.dropoff, order.id);
+  }
   const recipients = [input.sender.email, input.receiver.email].filter(Boolean);
   if (recipients.length) {
     sendLater(request, db, recipients, orderConfirmation(order, input.from, input.to, settings().appUrl));
@@ -63,20 +76,28 @@ export async function action({ request }: Route.ActionArgs) {
 
 const emptyBox = (): BoxInput => ({ length: 0, width: 0, height: 0, weight: 0 });
 
-export default function NewOrder({ actionData }: Route.ComponentProps) {
+// Keyed by drop-off so opening another customer's code starts a fresh form.
+export default function NewOrder(props: Route.ComponentProps) {
+  return <NewOrderForm key={props.loaderData.dropoff?.code ?? "blank"} {...props} />;
+}
+
+function NewOrderForm({ loaderData, actionData }: Route.ComponentProps) {
+  const { dropoff, dropoffError } = loaderData;
   const submit = useSubmit();
   const busy = useNavigation().state !== "idle";
   const errors = actionData?.errors ?? {};
 
-  const [from, setFrom] = useState<City>("toronto");
-  const [to, setTo] = useState<City>("lagos");
-  const [method, setMethod] = useState<Method>("air");
-  const [sender, setSender] = useState({ name: "", phone: "", email: "" });
-  const [receiver, setReceiver] = useState({ name: "", phone: "", email: "" });
-  const [description, setDescription] = useState("");
-  const [notes, setNotes] = useState("");
-  const [boxes, setBoxes] = useState<BoxInput[]>([emptyBox()]);
-  const [barrels, setBarrels] = useState({ small: 0, large: 1 });
+  const [from, setFrom] = useState<City>(dropoff?.from ?? "toronto");
+  const [to, setTo] = useState<City>(dropoff?.to ?? "lagos");
+  const [method, setMethod] = useState<Method>(dropoff?.method ?? "air");
+  const [sender, setSender] = useState(dropoff?.sender ?? { name: "", phone: "", email: "" });
+  const [receiver, setReceiver] = useState(dropoff?.receiver ?? { name: "", phone: "", email: "" });
+  const [description, setDescription] = useState(dropoff?.description ?? "");
+  const [notes, setNotes] = useState(dropoff?.notes ?? "");
+  const [boxes, setBoxes] = useState<BoxInput[]>(() =>
+    Array.from({ length: Math.max(1, dropoff?.method === "air" ? dropoff.boxes : 1) }, emptyBox),
+  );
+  const [barrels, setBarrels] = useState(dropoff?.method === "ocean" ? { small: dropoff.small, large: dropoff.large } : { small: 0, large: 1 });
   const [paid, setPaid] = useState(false);
   const [override, setOverride] = useState<{ shipping?: number; clearance?: number }>({});
 
@@ -119,13 +140,27 @@ export default function NewOrder({ actionData }: Route.ComponentProps) {
         shipping,
         clearance,
         paid,
+        dropoff: dropoff?.code ?? "",
       } as unknown as Record<string, string>,
       { method: "post", encType: "application/json" },
     );
 
   return (
     <>
-      <PageHeader title="New order" description="Orders join the open shipment on their route. Box numbers are assigned when you save." />
+      <PageHeader
+        title={dropoff ? `New order from drop-off ${dropoff.code}` : "New order"}
+        description="Orders join the open shipment on their route. Box numbers are assigned when you save."
+      />
+      {dropoff && (
+        <Alert color="blue" variant="light" mb="lg" title="Filled in by the customer">
+          Check their ID, then weigh and measure {dropoff.method === "air" ? `the ${dropoff.boxes} box${dropoff.boxes === 1 ? "" : "es"}` : "the barrels"}. Creating the order links it to their account.
+        </Alert>
+      )}
+      {dropoffError && (
+        <Alert color="red" mb="lg">
+          {dropoffError}
+        </Alert>
+      )}
       {Object.keys(errors).length > 0 && (
         <Alert color="red" mb="lg" title="Check the highlighted fields">
           {Object.values(errors).filter(Boolean).slice(0, 3).join(" ")}

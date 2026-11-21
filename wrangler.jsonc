@@ -26,7 +26,9 @@
   "vars": {
     "APP_URL": "https://www.smtncargo.com",
     "MAIL_FROM": "SMTN Cargo <noreply@smtncargo.com>",
-    "OPS_EMAIL": "info@smtninternational.com"
+    "OPS_EMAIL": "info@smtninternational.com",
+    // Clerk production instance for customer sign-in (public, safe to commit).
+    "CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuc210bmNhcmdvLmNvbSQ"
   }
-  // Secrets (npx wrangler secret put NAME): STAFF_PASSWORD, SESSION_SECRET.
+  // Secrets (npx wrangler secret put NAME): STAFF_PASSWORD, SESSION_SECRET, CLERK_SECRET_KEY.
 }
