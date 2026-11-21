@@ -5,6 +5,11 @@ import { HOURS, OFFICES, PublicPage } from "~/components/site";
 import { formatMoney } from "~/lib/pricing";
 import type { Route } from "./+types/_index";
 
+export const links: Route.LinksFunction = () => [
+  { rel: "preload", as: "image", href: "/hero.jpg", media: "(min-width: 1101px)" },
+  { rel: "preload", as: "image", href: "/hero-1200.jpg", media: "(max-width: 1100px)" },
+];
+
 export const meta: Route.MetaFunction = () => [
   { title: "SMTN Cargo — Toronto ⇄ Lagos shipping" },
   {
