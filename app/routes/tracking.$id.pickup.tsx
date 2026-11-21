@@ -26,7 +26,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     type: "svg",
     margin: 0,
     errorCorrectionLevel: "M",
-    color: { dark: "#0E1B2C", light: "#FFFFFF" },
+    color: { dark: "#000000", light: "#FFFFFF" },
   });
   const staff = await getStaff(request);
   return { pass, qr, isStaff: Boolean(staff) };
@@ -107,7 +107,7 @@ export default function PickupPass({ loaderData }: Route.ComponentProps) {
           </div>
 
           {notYet && (
-            <Alert color="amber" variant="light" title="Not ready yet">
+            <Alert color="smtn" variant="light" title="Not ready yet">
               This order hasn't arrived in {CITY[pass.to].name}. We'll email you when it's ready.
             </Alert>
           )}

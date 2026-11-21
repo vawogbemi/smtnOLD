@@ -24,7 +24,7 @@ export async function printLabels(order: Order, shipment: Shipment, boxes: Box[]
     doc.setLineWidth(0.02);
 
     // Route band
-    doc.setFillColor(14, 27, 44);
+    doc.setFillColor(0, 0, 0);
     doc.rect(0, 0, W, 0.7, "F");
     doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
@@ -34,7 +34,7 @@ export async function printLabels(order: Order, shipment: Shipment, boxes: Box[]
     doc.text(METHOD[shipment.method].toUpperCase(), W - 0.22, 0.45, { align: "right" });
 
     // From
-    doc.setTextColor(14, 27, 44);
+    doc.setTextColor(0, 0, 0);
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
     doc.text("FROM", 0.22, 0.95);
@@ -159,8 +159,8 @@ export async function printManifest(shipment: Shipment, orders: Order[], boxes: 
       : undefined,
     showFoot: "lastPage",
     styles: { fontSize: 8.5, cellPadding: 2.2, valign: "top" },
-    headStyles: { fillColor: [14, 27, 44] },
-    footStyles: { fillColor: [230, 236, 244], textColor: [14, 27, 44] },
+    headStyles: { fillColor: [0, 0, 0] },
+    footStyles: { fillColor: [232, 240, 252], textColor: [0, 0, 0] },
     columnStyles: {
       0: { fontStyle: "bold", cellWidth: 16 },
       1: { cellWidth: air ? 62 : 30, font: "courier", fontSize: 8 },

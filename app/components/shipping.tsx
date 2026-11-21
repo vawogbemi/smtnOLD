@@ -9,7 +9,7 @@ export function RouteText({ from, to, size = "md" }: { from: City; to: City; siz
   return (
     <Text component="span" fw={800} fz={fz} className="wide" style={{ whiteSpace: "nowrap" }}>
       {CITY[from].code}
-      <Text component="span" c="amber.6" mx={6} inherit>
+      <Text component="span" c="smtn.5" mx={6} inherit>
         →
       </Text>
       {CITY[to].code}

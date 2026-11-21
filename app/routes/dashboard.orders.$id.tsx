@@ -237,7 +237,7 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
           </Text>
           <Text>{order.description}</Text>
           {order.notes && (
-            <Alert color="amber" variant="light" mt="md" title="Note for staff">
+            <Alert color="smtn" variant="light" mt="md" title="Note for staff">
               {order.notes}
             </Alert>
           )}

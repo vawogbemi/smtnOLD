@@ -55,7 +55,7 @@ export function statusLabel(status: number, staff = false) {
 }
 
 export function statusColor(status: number) {
-  return ["gray", "indigo", "amber", "blue", "teal"][status] ?? "gray";
+  return ["gray", "dark", "smtn", "blue", "green"][status] ?? "gray";
 }
 
 export function formatDate(iso: string | null | undefined, withTime = false) {

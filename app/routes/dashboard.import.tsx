@@ -191,12 +191,12 @@ function Preview({ table, commit }: { table: ParsedTable; commit: ReturnType<typ
       </Group>
 
       {table.warnings.map((w) => (
-        <Alert key={w} color="amber">
+        <Alert key={w} color="smtn">
           {w}
         </Alert>
       ))}
       {!columnsMapped.has("senderPhone") && (
-        <Alert color="amber" title="Which column has the sender's phone?">
+        <Alert color="smtn" title="Which column has the sender's phone?">
           Pick it in the header row below. Orders are matched to customers by phone.
         </Alert>
       )}
@@ -309,7 +309,7 @@ function ImportResult({
 }) {
   return (
     <Stack gap="md" maw={720}>
-      <Alert color={result.failed.length ? "amber" : "green"} title={`Imported ${result.created.length} orders`}>
+      <Alert color={result.failed.length ? "smtn" : "green"} title={`Imported ${result.created.length} orders`}>
         {result.failed.length ? `${result.failed.length} rows were skipped.` : "Every row made it in."}
       </Alert>
       <div className="surface" style={{ padding: 16 }}>

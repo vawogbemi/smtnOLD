@@ -16,15 +16,15 @@ function layout(opts: { preheader: string; heading: string; body: string; cta?: 
   const button = opts.cta
     ? `<tr><td style="padding:8px 32px 32px"><a href="${escape(opts.cta.href)}" style="display:inline-block;background:#1766D1;color:#ffffff;font-weight:700;text-decoration:none;padding:14px 22px;border-radius:10px">${escape(opts.cta.label)}</a></td></tr>`
     : "";
-  return `<!doctype html><html><body style="margin:0;background:#EEF2F7;font-family:Archivo,Helvetica,Arial,sans-serif;color:#0E1B2C">
+  return `<!doctype html><html><body style="margin:0;background:#F5F5F5;font-family:Archivo,Helvetica,Arial,sans-serif;color:#000000">
 <span style="display:none;max-height:0;overflow:hidden">${escape(opts.preheader)}</span>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF2F7;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F5;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:#0B2A4A;padding:22px 32px;color:#ffffff;font-weight:800;font-size:18px;letter-spacing:.02em">SMTN Cargo</td></tr>
+<tr><td style="background:#000000;padding:22px 32px;color:#ffffff;font-weight:800;font-size:18px;letter-spacing:.02em">SMTN Cargo</td></tr>
 <tr><td style="padding:32px 32px 8px;font-size:24px;font-weight:800;line-height:1.25">${opts.heading}</td></tr>
 <tr><td style="padding:8px 32px 16px;font-size:16px;line-height:1.6;color:#33445C">${opts.body}</td></tr>
 ${button}
-<tr><td style="padding:20px 32px;background:#F6F8FB;font-size:13px;line-height:1.6;color:#5B6B80">SMTN International · Mississauga and Lagos<br>Replies to this email are not monitored. Call (416) 740 9716 or (090) 7863 7172.</td></tr>
+<tr><td style="padding:20px 32px;background:#F5F5F5;font-size:13px;line-height:1.6;color:#5F6368">SMTN International · Mississauga and Lagos<br>Replies to this email are not monitored. Call (416) 740 9716 or (090) 7863 7172.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 

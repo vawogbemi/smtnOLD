@@ -1,23 +1,23 @@
 :root {
-  --ink: #0e1b2c;
-  --ink-2: #33445c;
-  --ink-3: #5b6b80;
-  --paper: #f6f8fb;
-  --line: #dce5f0;
-  --harbour: #0b2a4a;
-  --harbour-2: #0f3a66;
+  --ink: #000000;
+  --ink-2: #2b2b2b;
+  --ink-3: #5f6368;
+  --paper: #ffffff;
+  --line: #e6e8eb;
+  --harbour: #000000;
+  --harbour-2: #111111;
   --blue: #1766d1;
-  --amber: #f2a900;
+  --accent: #1766d1;
   --surface: #ffffff;
 }
 
 [data-mantine-color-scheme="dark"] {
-  --ink: #e8eef6;
-  --ink-2: #b8c4d4;
-  --ink-3: #8797ab;
-  --paper: #0a1422;
-  --line: #1f3048;
-  --surface: #0f1c2e;
+  --ink: #ffffff;
+  --ink-2: #d6d6d6;
+  --ink-3: #9a9a9a;
+  --paper: #000000;
+  --line: #262626;
+  --surface: #0d0d0d;
 }
 
 html,
@@ -85,8 +85,8 @@ a {
 /* Hero: harbour-blue band with the route in wide type. */
 .hero {
   background:
-    radial-gradient(1200px 400px at 85% -10%, rgba(23, 102, 209, 0.55), transparent 60%),
-    linear-gradient(180deg, var(--harbour) 0%, #0a2340 100%);
+    radial-gradient(1100px 420px at 90% -20%, rgba(23, 102, 209, 0.45), transparent 60%),
+    #000000;
   color: #fff;
   position: relative;
   overflow: hidden;
@@ -113,7 +113,7 @@ a {
 }
 
 .route-code .arrow {
-  color: var(--amber);
+  color: var(--blue);
   font-weight: 700;
   font-size: 0.55em;
   transform: translateY(-0.04em);
@@ -137,12 +137,12 @@ a {
   font-size: 1.125rem;
   padding: 0 14px;
   min-width: 0;
-  color: #0e1b2c;
+  color: #000000;
   background: transparent;
 }
 
 .hero-track:focus-within {
-  outline: 3px solid var(--amber);
+  outline: 3px solid var(--blue);
   outline-offset: 2px;
 }
 
@@ -260,9 +260,9 @@ a {
 }
 
 .rail .stop[data-current="true"] .dot {
-  border-color: var(--amber);
+  border-color: var(--blue);
   background: var(--surface);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--amber) 30%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--blue) 25%, transparent);
 }
 
 @media (max-width: 640px) {
@@ -303,7 +303,7 @@ a {
 
 .dash-side {
   background: var(--harbour);
-  color: #dbe6f3;
+  color: #e6e6e6;
   padding: 18px 14px;
   position: sticky;
   top: 0;
@@ -321,7 +321,7 @@ a {
   border-radius: 9px;
   text-decoration: none;
   font-weight: 600;
-  color: #c3d3e6;
+  color: #b3b3b3;
 }
 
 .dash-side a.nav:hover {
@@ -330,7 +330,7 @@ a {
 }
 
 .dash-side a.nav.active {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--blue);
   color: #fff;
 }
 
@@ -364,7 +364,7 @@ a {
     box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.45);
   }
   .dash-bar a {
-    color: #c3d3e6;
+    color: #b3b3b3;
     display: grid;
     justify-items: center;
     font-size: 11px;
@@ -376,7 +376,7 @@ a {
   }
   .dash-bar a.active {
     color: #fff;
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--blue);
   }
   .dash-main {
     padding-bottom: 110px;
@@ -439,8 +439,8 @@ a {
 }
 
 .demo-ribbon {
-  background: var(--amber);
-  color: #2b1f00;
+  background: var(--blue);
+  color: #ffffff;
   font-weight: 700;
   font-size: 13px;
   padding: 6px 16px;
@@ -459,5 +459,106 @@ a {
   }
   .print-only {
     display: block;
+  }
+}
+
+/* ------------------------------------------------------- PIN sign-in */
+
+.pin-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  background:
+    var(--paper);
+}
+
+.pin-dots {
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+}
+
+.pin-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.pin-dot.filled {
+  background: var(--ink);
+  transform: scale(1.06);
+}
+
+.pin-dots.shake {
+  animation: pin-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.pin-dots.shake .pin-dot {
+  border-color: #d64545;
+}
+
+@keyframes pin-shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-8px); }
+  40%, 60% { transform: translateX(8px); }
+}
+
+.pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+  gap: 16px 26px;
+  justify-content: center;
+}
+
+.pin-key {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: background-color 90ms ease, transform 90ms ease;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.pin-key:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--blue) 7%, var(--surface));
+}
+
+.pin-key:active:not(:disabled) {
+  background: color-mix(in srgb, var(--blue) 18%, var(--surface));
+  transform: scale(0.95);
+}
+
+.pin-key:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.pin-key:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pin-key-back {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-dots.shake {
+    animation: none;
   }
 }

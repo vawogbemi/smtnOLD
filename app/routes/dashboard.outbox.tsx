@@ -15,7 +15,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return { emails: await db.emails(100), demo: isDemo(request) };
 }
 
-const STATUS_COLOR = { sent: "green", held: "amber", failed: "red" } as const;
+const STATUS_COLOR = { sent: "green", held: "smtn", failed: "red" } as const;
 
 export default function Outbox({ loaderData }: Route.ComponentProps) {
   const { emails, demo } = loaderData;

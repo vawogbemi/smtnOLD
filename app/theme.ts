@@ -14,24 +14,24 @@ const smtn: MantineColorsTuple = [
   "#063870",
 ];
 
-// Cargo-label amber, used sparingly for "in transit" and highlights.
-const amber: MantineColorsTuple = [
-  "#FFF8E1",
-  "#FFEDB3",
-  "#FFE180",
-  "#FFD54D",
-  "#FFC926",
-  "#F2A900",
-  "#D99600",
-  "#B37C00",
-  "#8C6100",
-  "#664700",
+// Neutral scale for black-and-white surfaces.
+const ink: MantineColorsTuple = [
+  "#F5F5F5",
+  "#E6E6E6",
+  "#CCCCCC",
+  "#B3B3B3",
+  "#808080",
+  "#4D4D4D",
+  "#1A1A1A",
+  "#0D0D0D",
+  "#050505",
+  "#000000",
 ];
 
 export const theme = createTheme({
   primaryColor: "smtn",
   primaryShade: { light: 6, dark: 4 },
-  colors: { smtn, amber },
+  colors: { smtn, ink },
   fontFamily: "Archivo, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif",
   headings: {
     fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif",
@@ -43,7 +43,7 @@ export const theme = createTheme({
       h4: { fontSize: "1.0625rem", lineHeight: "1.35" },
     },
   },
-  black: "#0E1B2C",
+  black: "#000000",
   defaultRadius: "md",
   radius: { xs: "4px", sm: "6px", md: "10px", lg: "14px", xl: "20px" },
   cursorType: "pointer",

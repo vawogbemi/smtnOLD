@@ -86,7 +86,7 @@ export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
               <Text fw={800} c="white" lh={1.1}>
                 SMTN Cargo
               </Text>
-              <Text fz="xs" c="#93a9c4">
+              <Text fz="xs" c="#9a9a9a">
                 Operations
               </Text>
             </div>
@@ -96,7 +96,7 @@ export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
             px={12}
             py={9}
             mb={10}
-            style={{ borderRadius: 9, background: "rgba(255,255,255,0.08)", color: "#c3d3e6" }}
+            style={{ borderRadius: 9, background: "rgba(255,255,255,0.08)", color: "#b3b3b3" }}
           >
             <Group justify="space-between" wrap="nowrap">
               <Group gap={8} wrap="nowrap">
@@ -125,7 +125,7 @@ export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
                 <Text fz="sm" c="white" fw={600} truncate>
                   {user.name}
                 </Text>
-                <Text fz="xs" c="#93a9c4" truncate>
+                <Text fz="xs" c="#9a9a9a" truncate>
                   Signed in
                 </Text>
               </div>

@@ -93,10 +93,10 @@ export async function signInWithPassword(request: Request, password: string, ret
     .first<{ mine: number; everyone: number }>();
 
   if ((counts?.everyone ?? 0) >= GLOBAL_LIMIT) {
-    return { error: "Sign-in is paused for an hour after too many wrong passwords." };
+    return { error: "Sign-in is paused for an hour after too many wrong PINs." };
   }
   if ((counts?.mine ?? 0) >= PER_IP_LIMIT) {
-    return { error: "Too many wrong passwords. Wait 15 minutes and try again." };
+    return { error: "Too many wrong PINs. Wait 15 minutes and try again." };
   }
 
   if (!same(password, staffPassword)) {
@@ -108,8 +108,8 @@ export async function signInWithPassword(request: Request, password: string, ret
     return {
       error:
         left > 0
-          ? `That password isn't right. ${left} ${left === 1 ? "try" : "tries"} left.`
-          : "Too many wrong passwords. Wait 15 minutes and try again.",
+          ? `Wrong PIN. ${left} ${left === 1 ? "try" : "tries"} left.`
+          : "Too many wrong PINs. Wait 15 minutes and try again.",
     };
   }
 

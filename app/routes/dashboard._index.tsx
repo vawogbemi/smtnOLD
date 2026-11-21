@@ -18,7 +18,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return { stats, recent };
 }
 
-const PIPE_COLORS = ["#9AA9BC", "#5468D4", "#F2A900", "#1766D1", "#12A594"];
+const PIPE_COLORS = ["#CCCCCC", "#000000", "#1766D1", "#76A7EE", "#2F9E44"];
 
 export default function Overview({ loaderData }: Route.ComponentProps) {
   const { stats, recent } = loaderData;

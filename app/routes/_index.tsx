@@ -46,7 +46,7 @@ export default function Home() {
               </span>
               <span>LOS</span>
             </h1>
-            <Text fz={{ base: "lg", sm: 22 }} maw={560} c="#cfe0f5" lh={1.45}>
+            <Text fz={{ base: "lg", sm: 22 }} maw={560} c="#e6e6e6" lh={1.45}>
               Parcels and barrels between Toronto and Lagos, by air and sea, since 2010.
             </Text>
             <Form method="get" action="/tracking" className="hero-track" role="search">
