@@ -118,3 +118,16 @@ export function deliveryRequestNotice(
     text: `Delivery requested for order ${code}\nType: ${request.kind}\nAddress: ${request.address}\nPhone: ${request.phone}\nNotes: ${request.notes}\n${appUrl}/dashboard/orders/${orderId}`,
   };
 }
+
+export function customerMessage(name: string, subject: string, message: string): Email {
+  const greeting = firstName(name) ? `Hi ${firstName(name)},` : "Hello,";
+  return {
+    subject,
+    html: layout({
+      preheader: message.slice(0, 90),
+      heading: escape(subject),
+      body: `${escape(greeting)}<br><br>${escape(message).replace(/\n/g, "<br>")}`,
+    }),
+    text: `${greeting}\n\n${message}\n\nSMTN International`,
+  };
+}

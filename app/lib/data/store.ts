@@ -41,7 +41,7 @@ export interface DataStore {
   getCustomer(id: number): Promise<Customer | null>;
   findCustomerByPhone(phone: string): Promise<Customer | null>;
   ordersForCustomer(id: number): Promise<OrderWithShipment[]>;
-  updateCustomer(id: number, patch: { name: string; email: string }): Promise<void>;
+  updateCustomer(id: number, patch: { name: string; email: string; phone: string }): Promise<"ok" | "phone-taken">;
   addDeliveryRequest(request: Omit<DeliveryRequest, "id" | "createdAt"> & { orderId: number }): Promise<void>;
   deliveryRequests(orderId: number): Promise<DeliveryRequest[]>;
   logEmail(entry: { to: string; subject: string; html: string; text: string; status: EmailRecord["status"]; error?: string }): Promise<void>;

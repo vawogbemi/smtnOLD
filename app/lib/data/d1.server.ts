@@ -420,10 +420,17 @@ export function d1Store(db: D1Database): DataStore {
     },
 
     async updateCustomer(id, patch) {
+      const taken = await first<{ id: number }>(
+        "SELECT id FROM customers WHERE phone = ? AND id <> ?",
+        patch.phone,
+        id,
+      );
+      if (taken) return "phone-taken";
       await db
-        .prepare("UPDATE customers SET name = ?, email = ? WHERE id = ?")
-        .bind(patch.name, patch.email, id)
+        .prepare("UPDATE customers SET name = ?, email = ?, phone = ? WHERE id = ?")
+        .bind(patch.name, patch.email, patch.phone, id)
         .run();
+      return "ok";
     },
 
     async addDeliveryRequest(request) {

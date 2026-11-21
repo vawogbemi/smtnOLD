@@ -1,12 +1,15 @@
-import { Anchor, Button, Group, Stack, Table, Text, TextInput } from "@mantine/core";
+import { Alert, Anchor, Badge, Button, Group, Stack, Table, Text, TextInput, Textarea } from "@mantine/core";
+import { IconMail } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useFetcher, useNavigate } from "react-router";
 import { Empty, Owed } from "~/components/dash";
 import { PaidBadge, RouteText, StatusBadge } from "~/components/shipping";
 import { requireStaff } from "~/lib/auth.server";
 import { getDb, requireId } from "~/lib/data/index.server";
-import { formatDate, isEmail, referenceCode } from "~/lib/format";
+import { formatDate, isEmail, isPhone, needsFixing, referenceCode } from "~/lib/format";
+import { sendEmail } from "~/lib/mail/send.server";
+import { customerMessage } from "~/lib/mail/templates";
 import type { Route } from "./+types/dashboard.customers.$id";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -21,13 +24,32 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export async function action({ request, params }: Route.ActionArgs) {
   await requireStaff(request);
   const id = requireId(params.id);
-  const form = await request.formData();
-  const name = String(form.get("name") ?? "").trim().slice(0, 120);
-  const email = String(form.get("email") ?? "").trim().toLowerCase().slice(0, 200);
-  if (name.length < 2) return { error: { name: "Enter a name." } };
-  if (email && !isEmail(email)) return { error: { email: "That email doesn't look right." } };
   const db = await getDb(request);
-  await db.updateCustomer(id, { name, email });
+  const customer = await db.getCustomer(id);
+  if (!customer) throw new Response("Not found", { status: 404 });
+  const form = await request.formData();
+  const text = (key: string, max: number) => String(form.get(key) ?? "").trim().slice(0, max);
+
+  if (form.get("intent") === "email") {
+    const subject = text("subject", 150);
+    const message = text("message", 5000);
+    if (!customer.email) return { emailError: "Add an email address for this customer first." };
+    if (!subject || !message) return { emailError: "Write a subject and a message." };
+    await sendEmail(request, db, customer.email, customerMessage(customer.name, subject, message));
+    return { emailed: customer.email };
+  }
+
+  const name = text("name", 120);
+  const email = text("email", 200).toLowerCase();
+  const rawPhone = text("phone", 30);
+  const phone = rawPhone.startsWith("+") ? `+${rawPhone.replace(/\D/g, "")}` : rawPhone;
+  const error: Record<string, string> = {};
+  if (name.length < 2 || !/\p{L}/u.test(name)) error.name = "Enter the customer's name.";
+  if (email && !isEmail(email)) error.email = "That email doesn't look right.";
+  if (!isPhone(phone)) error.phone = "Use the full number with country code, e.g. +2348031234567.";
+  if (Object.keys(error).length) return { error };
+  const result = await db.updateCustomer(id, { name, email, phone });
+  if (result === "phone-taken") return { error: { phone: "Another customer already has this phone number." } };
   return { saved: true };
 }
 
@@ -35,7 +57,7 @@ export default function CustomerDetail({ loaderData }: Route.ComponentProps) {
   const { customer, orders } = loaderData;
   const fetcher = useFetcher<typeof action>();
   const navigate = useNavigate();
-  const error = fetcher.data && "error" in fetcher.data ? fetcher.data.error : undefined;
+  const error = fetcher.data && "error" in fetcher.data ? (fetcher.data.error as Record<string, string> | undefined) : undefined;
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data && "saved" in fetcher.data) {
@@ -50,9 +72,16 @@ export default function CustomerDetail({ loaderData }: Route.ComponentProps) {
       <fetcher.Form method="post" className="surface" style={{ padding: 20 }} key={customer.id}>
         <Group justify="space-between" align="flex-start" mb="md">
           <div>
-            <Text fz={26} fw={800} lh={1.2}>
-              {customer.name || "Unnamed"}
-            </Text>
+            <Group gap="sm">
+              <Text fz={26} fw={800} lh={1.2}>
+                {customer.name || "Unnamed"}
+              </Text>
+              {needsFixing(customer) && (
+                <Badge color="dark" variant="outline">
+                  Check details
+                </Badge>
+              )}
+            </Group>
             <Anchor href={`tel:${customer.phone}`} className="num">
               {customer.phone}
             </Anchor>
@@ -61,8 +90,21 @@ export default function CustomerDetail({ loaderData }: Route.ComponentProps) {
             </Text>
           </div>
         </Group>
-        <Group align="flex-end" gap="sm">
+        {needsFixing(customer) && (
+          <Alert color="dark" variant="light" mb="md">
+            The name or phone number looks wrong (they may have been swapped). Fix them below.
+          </Alert>
+        )}
+        <Group align="flex-start" gap="sm">
           <TextInput name="name" label="Name" defaultValue={customer.name} error={error?.name} style={{ flex: 1, minWidth: 200 }} />
+          <TextInput
+            name="phone"
+            label="Phone"
+            inputMode="tel"
+            defaultValue={customer.phone}
+            error={error?.phone}
+            style={{ flex: 1, minWidth: 180 }}
+          />
           <TextInput
             name="email"
             label="Email"
@@ -72,11 +114,13 @@ export default function CustomerDetail({ loaderData }: Route.ComponentProps) {
             description={customer.email ? undefined : "Add one so they get tracking and pickup emails."}
             style={{ flex: 1, minWidth: 220 }}
           />
-          <Button type="submit" variant="default" loading={fetcher.state !== "idle"}>
+          <Button type="submit" variant="default" mt={25} loading={fetcher.state !== "idle"}>
             Save
           </Button>
         </Group>
       </fetcher.Form>
+
+      <EmailCustomer email={customer.email} name={customer.name} key={`mail-${customer.id}`} />
 
       {orders.length === 0 ? (
         <Empty title="No orders yet" />
@@ -122,5 +166,48 @@ export default function CustomerDetail({ loaderData }: Route.ComponentProps) {
         </div>
       )}
     </Stack>
+  );
+}
+
+function EmailCustomer({ email, name }: { email: string; name: string }) {
+  const fetcher = useFetcher<typeof action>();
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const data = fetcher.state === "idle" ? fetcher.data : undefined;
+  const error = data && "emailError" in data ? data.emailError : undefined;
+
+  useEffect(() => {
+    if (data && "emailed" in data) {
+      notifications.show({ color: "teal", message: `Email sent to ${data.emailed}` });
+      setSubject("");
+      setMessage("");
+    }
+  }, [data]);
+
+  return (
+    <fetcher.Form method="post" className="surface" style={{ padding: 20 }}>
+      <input type="hidden" name="intent" value="email" />
+      <Group justify="space-between" mb="sm">
+        <Text fw={800}>Email {name || "this customer"}</Text>
+        <Text fz="sm" className="muted">
+          {email || "No email on file"}
+        </Text>
+      </Group>
+      {!email ? (
+        <Text fz="sm" className="muted">
+          Add their email address above to send them messages.
+        </Text>
+      ) : (
+        <Stack gap="sm">
+          <TextInput name="subject" label="Subject" required value={subject} onChange={(e) => setSubject(e.currentTarget.value)} placeholder="Your boxes are ready" />
+          <Textarea name="message" label="Message" required autosize minRows={4} value={message} onChange={(e) => setMessage(e.currentTarget.value)} error={error} />
+          <Group>
+            <Button type="submit" leftSection={<IconMail size={18} />} loading={fetcher.state !== "idle"} disabled={!subject.trim() || !message.trim()}>
+              Send email
+            </Button>
+          </Group>
+        </Stack>
+      )}
+    </fetcher.Form>
   );
 }

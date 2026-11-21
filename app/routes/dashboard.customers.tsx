@@ -1,11 +1,13 @@
-import { Badge, Group, ScrollArea, Stack, Text, TextInput } from "@mantine/core";
+import { Badge, Stack, Text, TextInput } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { PageHeader } from "~/components/dash";
 import { requireStaff } from "~/lib/auth.server";
 import { getDb } from "~/lib/data/index.server";
+import { needsFixing } from "~/lib/format";
 import type { Route } from "./+types/dashboard.customers";
+
 
 export const meta: Route.MetaFunction = () => [{ title: "Customers — SMTN Cargo" }];
 
@@ -40,7 +42,7 @@ export default function Customers({ loaderData }: Route.ComponentProps) {
             aria-label="Search customers"
           />
           <div className="surface" style={{ overflow: "hidden" }}>
-            <ScrollArea.Autosize mah="calc(100dvh - 240px)">
+            <div className="list-scroll">
               {customers.length === 0 && (
                 <Text p="lg" className="muted">
                   Nobody matches “{query}”.
@@ -53,22 +55,27 @@ export default function Customers({ loaderData }: Route.ComponentProps) {
                   className={({ isActive }) => `list-item${isActive ? " active" : ""}`}
                   prefetch="intent"
                 >
-                  <Group justify="space-between" wrap="nowrap">
-                    <Text fw={700} truncate>
+                  <div className="row">
+                    <Text fw={700} component="span">
                       {c.name || "Unnamed"}
                     </Text>
+                    {needsFixing(c) && (
+                      <Badge color="dark" variant="outline" size="sm">
+                        Check details
+                      </Badge>
+                    )}
                     {c.unpaid > 0 && (
                       <Badge color="red" variant="outline" size="sm">
                         {c.unpaid} unpaid
                       </Badge>
                     )}
-                  </Group>
-                  <Text fz="xs" className="muted num">
+                  </div>
+                  <Text fz="xs" className="muted num" truncate>
                     {c.phone} · {c.orders} order{c.orders === 1 ? "" : "s"}
                   </Text>
                 </NavLink>
               ))}
-            </ScrollArea.Autosize>
+            </div>
           </div>
         </Stack>
         <div style={{ minWidth: 0 }}>

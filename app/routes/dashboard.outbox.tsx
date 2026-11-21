@@ -1,4 +1,4 @@
-import { Badge, Group, ScrollArea, Stack, Text } from "@mantine/core";
+import { Badge, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { Empty, PageHeader } from "~/components/dash";
 import { requireStaff } from "~/lib/auth.server";
@@ -37,7 +37,7 @@ export default function Outbox({ loaderData }: Route.ComponentProps) {
       ) : (
         <div className="split">
           <div className="surface" style={{ overflow: "hidden" }}>
-            <ScrollArea.Autosize mah="calc(100dvh - 200px)">
+            <div className="list-scroll">
               {emails.map((e) => (
                 <button
                   key={e.id}
@@ -46,20 +46,20 @@ export default function Outbox({ loaderData }: Route.ComponentProps) {
                   className={`list-item${e.id === selected ? " active" : ""}`}
                   style={{ width: "100%", textAlign: "left", border: 0, background: "none", font: "inherit", color: "inherit", cursor: "pointer" }}
                 >
-                  <Group justify="space-between" wrap="nowrap">
-                    <Text fw={700} fz="sm" truncate>
+                  <div className="row">
+                    <Text fw={700} fz="sm" component="span">
                       {e.subject}
                     </Text>
                     <Badge color={STATUS_COLOR[e.status]} size="sm">
                       {e.status}
                     </Badge>
-                  </Group>
+                  </div>
                   <Text fz="xs" className="muted" truncate>
                     {e.to} · {formatDate(e.createdAt, true)}
                   </Text>
                 </button>
               ))}
-            </ScrollArea.Autosize>
+            </div>
           </div>
           {email && (
             <Stack gap="sm">

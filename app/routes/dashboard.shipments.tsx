@@ -1,4 +1,4 @@
-import { Group, ScrollArea, SegmentedControl, Stack, Text } from "@mantine/core";
+import { Group, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { PageHeader } from "~/components/dash";
@@ -37,7 +37,7 @@ export default function Shipments({ loaderData }: Route.ComponentProps) {
             ]}
           />
           <div className="surface" style={{ overflow: "hidden" }}>
-            <ScrollArea.Autosize mah="calc(100dvh - 240px)">
+            <div className="list-scroll">
               {shipments.length === 0 && (
                 <Text p="lg" className="muted">
                   No shipments here.
@@ -62,7 +62,7 @@ export default function Shipments({ loaderData }: Route.ComponentProps) {
                   </Text>
                 </NavLink>
               ))}
-            </ScrollArea.Autosize>
+            </div>
           </div>
         </Stack>
         <div style={{ minWidth: 0 }}>

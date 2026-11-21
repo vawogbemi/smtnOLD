@@ -100,3 +100,8 @@ export function isPhone(value: string) {
 export function isEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
+
+/** Old records sometimes have the name and phone swapped, or no name at all. */
+export function needsFixing(c: { name: string; phone: string }) {
+  return !isPhone(c.phone) || !/\p{L}/u.test(c.name);
+}
