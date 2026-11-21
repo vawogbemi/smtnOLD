@@ -21,9 +21,9 @@ pnpm db:migrate:local
 pnpm dev                            # http://localhost:5173
 ```
 
-Open `http://localhost:5173/dashboard` and choose **Open the demo dashboard**,
-or sign in with an address from `STAFF_EMAILS` in `.dev.vars`: in demo mode
-the code is shown on screen instead of emailed.
+Open `http://localhost:5173/dashboard` and sign in with an address from
+`STAFF_EMAILS` in `.dev.vars` (for example `staff@example.com`). Locally the
+sign-in code is shown on screen instead of emailed.
 Local development uses a database file under `.wrangler/` on your computer. It
 never touches production data, and in demo mode no email leaves the machine:
 messages are held in **Emails** in the dashboard.
@@ -51,7 +51,7 @@ smtncargo.com and must not be overwritten.
    `STAFF_EMAILS` to the staff email addresses allowed in (addresses or `@domain`).
 5. `pnpm deploy`
 
-Never set `DEMO` in production. Demo sign-in also only works on localhost.
+Never set `DEMO` in production. Its local-only features also only work on localhost.
 
 ## Moving the old Supabase data
 

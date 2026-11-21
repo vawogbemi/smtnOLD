@@ -1,5 +1,5 @@
 import { createCookieSessionStorage, redirect } from "react-router";
-import { isDemo, isStaffEmail, settings } from "./env.server";
+import { isStaffEmail, settings } from "./env.server";
 
 // Staff sign in with Google. The session is a signed, HTTP-only cookie; the
 // staff list (STAFF_EMAILS) is checked on every request, so removing someone
@@ -48,7 +48,7 @@ export async function getStaff(request: Request): Promise<StaffUser | null> {
   if (!settings().sessionSecret) return null;
   const user = (await getSession(request)).get("user");
   if (!user) return null;
-  if (user.demo) return isDemo(request) ? user : null;
+  if (user.demo) return null;
   return isStaffEmail(user.email) ? user : null;
 }
 
@@ -171,18 +171,6 @@ export async function finishGoogleSignIn(request: Request) {
     demo: false,
   });
   return redirect(returnTo, { headers: { "Set-Cookie": await commit(session) } });
-}
-
-export async function signInDemo(request: Request, returnTo: string) {
-  if (!isDemo(request)) throw new Response("Not found", { status: 404 });
-  const session = await getSession(request);
-  session.set("user", {
-    email: "demo@localhost",
-    name: "Demo staff",
-    picture: "",
-    demo: true,
-  });
-  return redirect(safeReturnTo(returnTo), { headers: { "Set-Cookie": await commit(session) } });
 }
 
 export async function signOut(request: Request) {

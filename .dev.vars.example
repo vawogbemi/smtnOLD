@@ -1,6 +1,7 @@
 # Copy to .dev.vars for local development. .dev.vars is git-ignored.
-# DEMO=1 fills the local database with sample data and adds a "demo sign in"
-# button that only works on localhost. Never set DEMO in production.
+# DEMO=1 fills the local database with sample data, holds emails instead of
+# sending them, and shows sign-in codes on screen. Only works on localhost.
+# Never set DEMO in production.
 DEMO=1
 SESSION_SECRET=local-dev-only-change-me
 # Addresses that can sign in with an email code (code shown on screen locally).

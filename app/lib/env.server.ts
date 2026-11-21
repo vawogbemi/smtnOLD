@@ -21,9 +21,9 @@ export function settings() {
 }
 
 /**
- * Demo features (sample data, one-click sign in, held emails) need DEMO=1
- * *and* a localhost request, so a stray DEMO var in production can never open
- * the dashboard.
+ * Local-development features (sample data, held emails, sign-in code shown
+ * on screen) need DEMO=1 *and* a localhost request, so a stray DEMO var in
+ * production changes nothing.
  */
 export function isDemo(request: Request) {
   if (!settings().demo) return false;

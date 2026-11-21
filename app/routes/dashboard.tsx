@@ -77,7 +77,7 @@ export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
 
   return (
     <>
-      {demo && <div className="demo-ribbon">Demo mode: sample data on this computer. Nothing is emailed.</div>}
+      {demo && <div className="demo-ribbon">Local development: sample data on this computer. Nothing is emailed.</div>}
       <div className="dash">
         <aside className="dash-side">
           <Group gap={10} px={8} mb={18}>

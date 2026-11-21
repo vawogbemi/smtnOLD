@@ -2,8 +2,7 @@ import { Alert, Anchor, Button, Container, Divider, PinInput, Stack, Text, TextI
 import { IconBrandGoogleFilled } from "@tabler/icons-react";
 import { useState } from "react";
 import { Form, Link, redirect, useNavigation } from "react-router";
-import { getStaff, googleConfigured, safeReturnTo, signInDemo, startGoogleSignIn } from "~/lib/auth.server";
-import { isDemo } from "~/lib/env.server";
+import { getStaff, googleConfigured, safeReturnTo, startGoogleSignIn } from "~/lib/auth.server";
 import { requestCode, verifyCode } from "~/lib/login-code.server";
 import type { Route } from "./+types/login";
 
@@ -20,7 +19,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     returnTo,
     error: url.searchParams.get("error"),
     google: googleConfigured(),
-    demo: isDemo(request),
   };
 }
 
@@ -32,8 +30,6 @@ export async function action({ request }: Route.ActionArgs) {
       return requestCode(request, String(form.get("email") ?? ""));
     case "verify-code":
       return verifyCode(request, String(form.get("code") ?? ""), returnTo);
-    case "demo":
-      return signInDemo(request, returnTo);
     case "google":
       if (!googleConfigured()) return { step: "email" as const, error: "Google sign-in isn't set up." };
       return startGoogleSignIn(request, returnTo);
@@ -71,7 +67,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
           </Alert>
         )}
         {onCodeStep && "demoCode" in step && step.demoCode && (
-          <Alert color="amber" variant="light" title="Demo mode">
+          <Alert color="amber" variant="light" title="Local development">
             No email is sent on this computer. Your code is <strong className="num">{step.demoCode}</strong>.
           </Alert>
         )}
@@ -113,21 +109,14 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
           </Form>
         )}
 
-        {!onCodeStep && (loaderData.google || loaderData.demo) && (
+        {!onCodeStep && loaderData.google && (
           <Form method="post">
             <input type="hidden" name="returnTo" value={loaderData.returnTo} />
             <Stack gap="sm">
               <Divider label="or" labelPosition="center" />
-              {loaderData.google && (
-                <Button type="submit" name="intent" value="google" variant="default" size="md" leftSection={<IconBrandGoogleFilled size={18} />}>
-                  Continue with Google
-                </Button>
-              )}
-              {loaderData.demo && (
-                <Button type="submit" name="intent" value="demo" size="md" color="amber.6" c="dark">
-                  Open the demo dashboard
-                </Button>
-              )}
+              <Button type="submit" name="intent" value="google" variant="default" size="md" leftSection={<IconBrandGoogleFilled size={18} />}>
+                Continue with Google
+              </Button>
             </Stack>
           </Form>
         )}

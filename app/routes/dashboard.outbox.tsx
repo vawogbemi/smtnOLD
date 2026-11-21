@@ -28,7 +28,7 @@ export default function Outbox({ loaderData }: Route.ComponentProps) {
         title="Emails"
         description={
           demo
-            ? "Demo mode holds every email here instead of sending it."
+            ? "Local development holds every email here instead of sending it."
             : "The last 100 emails the app sent to customers and staff."
         }
       />
