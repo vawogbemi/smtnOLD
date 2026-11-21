@@ -106,22 +106,44 @@ export async function printManifest(shipment: Shipment, orders: Order[], boxes: 
     22,
   );
 
-  const boxesByOrder = new Map<number, number[]>();
-  for (const b of boxes) boxesByOrder.set(b.orderId, [...(boxesByOrder.get(b.orderId) ?? []), b.number]);
+  const boxesByOrder = new Map<number, Box[]>();
+  for (const b of boxes) boxesByOrder.set(b.orderId, [...(boxesByOrder.get(b.orderId) ?? []), b]);
+  const air = shipment.method === "air";
+  const dims = (b: Box) =>
+    b.length || b.width || b.height ? `${b.length} × ${b.width} × ${b.height} in` : "not measured";
+
+  // One line per box: number, L × W × H in inches, actual weight.
+  const boxLines = (list: Box[]) =>
+    list
+      .sort((a, b) => a.number - b.number)
+      .map((b) => `#${String(b.number).padEnd(4)} ${dims(b).padEnd(17)} ${b.weight} kg`)
+      .join("\n");
+
+  const totalBoxes = boxes.length;
+  const totalKg = boxes.reduce((sum, b) => sum + (b.weight || 0), 0);
 
   autoTable(doc, {
     startY: 28,
-    head: [["Ref", "Boxes", "Sender", "Receiver", "Contents", "Notes", shipment.method === "air" ? "Kg" : "Barrels", "Balance"]],
+    head: [[
+      "Ref",
+      air ? "Boxes: number, L × W × H, weight" : "Barrels",
+      "Sender",
+      "Receiver",
+      "Contents",
+      "Notes",
+      air ? "Charged kg" : "",
+      "Balance",
+    ]],
     body: orders.map((o) => {
-      const numbers = (boxesByOrder.get(o.id) ?? []).sort((a, b) => a - b);
+      const list = boxesByOrder.get(o.id) ?? [];
       return [
         referenceCode(o.id),
-        numbers.length ? (numbers.length > 1 ? `${numbers[0]}–${numbers[numbers.length - 1]}` : String(numbers[0])) : String(o.packages),
+        air ? (list.length ? boxLines(list) : `${o.packages} (no box details)`) : `${o.small} small, ${o.large} large`,
         `${o.sender?.name ?? ""}\n${o.sender?.phone ?? ""}`,
         `${o.receiver?.name ?? ""}\n${o.receiver?.phone ?? ""}`,
         o.description,
         o.notes,
-        shipment.method === "air" ? String(o.totalWeight) : `${o.small} S / ${o.large} L`,
+        air ? String(o.totalWeight) : "",
         o.paid
           ? "Paid"
           : [
@@ -132,9 +154,20 @@ export async function printManifest(shipment: Shipment, orders: Order[], boxes: 
               .join(" "),
       ];
     }),
+    foot: air
+      ? [["Total", `${totalBoxes} boxes · ${Math.round(totalKg * 10) / 10} kg actual`, "", "", "", "", String(orders.reduce((s, o) => s + o.totalWeight, 0)), ""]]
+      : undefined,
+    showFoot: "lastPage",
     styles: { fontSize: 8.5, cellPadding: 2.2, valign: "top" },
     headStyles: { fillColor: [14, 27, 44] },
-    columnStyles: { 0: { fontStyle: "bold" }, 4: { cellWidth: 55 }, 5: { cellWidth: 45 } },
+    footStyles: { fillColor: [230, 236, 244], textColor: [14, 27, 44] },
+    columnStyles: {
+      0: { fontStyle: "bold", cellWidth: 16 },
+      1: { cellWidth: air ? 62 : 30, font: "courier", fontSize: 8 },
+      4: { cellWidth: 48 },
+      5: { cellWidth: 38 },
+      6: { cellWidth: 18, halign: "right" },
+    },
   });
   doc.save(`manifest-shipment-${shipment.id}.pdf`);
 }
