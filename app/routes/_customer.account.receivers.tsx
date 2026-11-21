@@ -1,5 +1,5 @@
-import { ActionIcon, Button, Drawer, Stack, Text, TextInput } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import { ActionIcon, Button, Drawer, Modal, Stack, Text, TextInput } from "@mantine/core";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
@@ -41,6 +41,7 @@ export default function Receivers({ loaderData }: Route.ComponentProps) {
   const errors = fetcher.data && "errors" in fetcher.data ? fetcher.data.errors : undefined;
   const [phone, setPhone] = useState("");
   const [adding, add] = useDisclosure(false);
+  const isPhone = useMediaQuery("(max-width: 767px)");
   const saving = fetcher.state !== "idle" && fetcher.formData?.get("intent") !== "delete";
 
   useEffect(() => {
@@ -104,7 +105,15 @@ export default function Receivers({ loaderData }: Route.ComponentProps) {
         </Button>
       </section>
 
-      <Drawer opened={adding} onClose={add.close} position="bottom" title="Add a receiver" radius="18px 18px 0 0" styles={{ content: { height: "auto", maxHeight: "92dvh", flex: "none" }, title: { fontWeight: 800, fontSize: 18 } }}>
+      {isPhone ? (
+        <Drawer
+          opened={adding}
+          onClose={add.close}
+          position="bottom"
+          title="Add a receiver"
+          radius="18px 18px 0 0"
+          styles={{ content: { height: "auto", maxHeight: "92dvh", flex: "1 1 100%", width: "100%" }, title: { fontWeight: 800, fontSize: 18 } }}
+        >
         <fetcher.Form method="post">
           <input type="hidden" name="phone" value={phone} />
           <Stack gap="md" pb="md" className="cust-form">
@@ -116,7 +125,22 @@ export default function Receivers({ loaderData }: Route.ComponentProps) {
             </Button>
           </Stack>
         </fetcher.Form>
-      </Drawer>
+        </Drawer>
+      ) : (
+        <Modal opened={adding} onClose={add.close} title="Add a receiver" centered radius={18} size={440} styles={{ title: { fontWeight: 800, fontSize: 18 } }}>
+        <fetcher.Form method="post">
+          <input type="hidden" name="phone" value={phone} />
+          <Stack gap="md" pb="md" className="cust-form">
+            <TextInput name="name" label="Full name" description="As on their ID" inputWrapperOrder={["label", "input", "description", "error"]} error={errors?.name} data-autofocus />
+            <PhoneField label="Phone" value={phone} defaultCountry="+234" onChange={setPhone} error={errors?.phone} />
+            <TextInput name="email" label="Email (optional)" type="email" inputMode="email" error={errors?.email} />
+            <Button type="submit" size="lg" loading={saving}>
+              Save receiver
+            </Button>
+          </Stack>
+        </fetcher.Form>
+        </Modal>
+      )}
     </div>
   );
 }
