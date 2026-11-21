@@ -16,7 +16,7 @@ import type {
 
 /**
  * Every read and write the app makes. Routes never query the database
- * directly, so the demo store and the Supabase store stay interchangeable.
+ * directly; every query lives in d1.server.ts.
  */
 export interface DataStore {
   // Public, by reference number.

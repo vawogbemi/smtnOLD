@@ -9,5 +9,6 @@ node_modules
 .dev.vars
 .wrangler
 worker-configuration.d.ts.bak
-# Supabase exports contain customer data
-supabase-export*.sql
+# Database exports contain customer data
+*.sql.export
+export-*.sql

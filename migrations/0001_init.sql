@@ -1,7 +1,6 @@
 -- SMTN Cargo schema for Cloudflare D1 (SQLite).
--- Mirrors the old Supabase tables so data can be copied across with the same
--- ids (old tracking links keep working). "references" is renamed to orders
--- because REFERENCES is an SQL keyword.
+-- Order ids match the reference numbers customers already have, so old
+-- tracking links keep working.
 
 CREATE TABLE shipments (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -7,23 +7,25 @@
   "compatibility_date": "2025-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  // workers.dev only until a domain is chosen on purpose.
   "workers_dev": true,
+  // The public site. api.smtncargo.com stays with the "smtn" Worker (mobile app).
+  "routes": [
+    { "pattern": "smtncargo.com", "custom_domain": true },
+    { "pattern": "www.smtncargo.com", "custom_domain": true }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "smtnold",
-      // Replace with the id printed by `npx wrangler d1 create smtnold`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "d647dc5f-772b-4b99-bbc5-89a3d078e2ff",
       "migrations_dir": "migrations"
     }
   ],
-  // Cloudflare Email Service. Sender addresses must be on a domain set up in
-  // the Cloudflare dashboard (Email > Email Service).
+  // Cloudflare Email Service, sending as MAIL_FROM on smtncargo.com.
   "send_email": [{ "name": "EMAIL" }],
   "vars": {
-    "APP_URL": "http://localhost:5173",
-    "MAIL_FROM": "SMTN International <info@smtninternational.com>",
+    "APP_URL": "https://www.smtncargo.com",
+    "MAIL_FROM": "SMTN Cargo <noreply@smtncargo.com>",
     "OPS_EMAIL": "info@smtninternational.com",
     // Google accounts allowed into the dashboard: emails or @domains.
     "STAFF_EMAILS": "info@smtninternational.com,@smtninternational.com"

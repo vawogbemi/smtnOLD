@@ -35,39 +35,25 @@ pnpm typecheck
 
 ## Deploy to Cloudflare
 
-The Worker is named `smtnold` on purpose: `smtn` is the live Worker for
-smtncargo.com and must not be overwritten.
+The `smtnold` Worker serves smtncargo.com and www.smtncargo.com.
+api.smtncargo.com belongs to the separate `smtn` Worker (mobile app): don't
+add it here.
 
-1. **Database.** `npx wrangler d1 create smtnold`, put the printed id in
-   `wrangler.jsonc` (`database_id`), then `pnpm db:migrate:remote`.
-2. **Email.** In the Cloudflare dashboard, set up Email Service for
-   smtninternational.com so the Worker may send as `MAIL_FROM`.
+1. **Database.** The `smtnold` D1 database already exists (id in
+   `wrangler.jsonc`). After adding a migration, run `pnpm db:migrate:remote`.
+2. **Email.** In the Cloudflare dashboard, Email Service must be enabled for
+   smtncargo.com so the Worker can send as `MAIL_FROM` to any address.
 3. **Sign-in.** `npx wrangler secret put SESSION_SECRET` (any long random
    string). Sign-in codes go out through Email Service, so nothing else is
    needed. Optional Google sign-in: create an OAuth client in Google Cloud
    Console with the redirect URI `https://<your worker address>/auth/callback`
    and add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as secrets.
-4. **Settings.** In `wrangler.jsonc` set `APP_URL` to the public address, and
-   `STAFF_EMAILS` to the staff email addresses allowed in (addresses or `@domain`).
+4. **Settings.** In `wrangler.jsonc`, `APP_URL` is the public address and
+   `STAFF_EMAILS` the staff email addresses allowed in (addresses or `@domain`).
 5. `pnpm deploy`
 
 Never set `DEMO` in production. Its local-only features also only work on localhost.
 
-## Moving the old Supabase data
-
-`scripts/export-supabase.mjs` only reads from Supabase (GET requests) and
-writes a SQL file. Order ids are kept, so old links keep working. It reads
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE` from the old app's `.env`. If that
-key was rotated, get a new one in Supabase: Project Settings → API Keys →
-Secret keys (or the service_role key under Legacy API keys).
-
-```bash
-node --env-file=.env scripts/export-supabase.mjs > supabase-export.sql
-npx wrangler d1 execute smtnold --remote --file supabase-export.sql
-```
-
-Afterwards, rotate the Supabase service-role key and the Twilio auth token:
-both were committed to the old repository's history.
 
 ## Where things live
 
