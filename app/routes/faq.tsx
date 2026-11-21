@@ -1,4 +1,4 @@
-import { Accordion, Anchor, Container, Stack, Text, Title } from "@mantine/core";
+import { Accordion, Anchor, Button, Text } from "@mantine/core";
 import { Link } from "react-router";
 import { CONTACT_EMAIL, HOURS, PublicPage } from "~/components/site";
 import type { Route } from "./+types/faq";
@@ -52,31 +52,38 @@ const QUESTIONS: { q: string; a: React.ReactNode }[] = [
 export default function Faq() {
   return (
     <PublicPage>
-      <Container size="sm" py={{ base: 40, sm: 72 }}>
-        <Stack gap="xl">
-          <Title order={1} fz={{ base: 34, sm: 44 }}>
-            Help
-          </Title>
-          <Accordion variant="separated" radius="md" chevronPosition="right">
-            {QUESTIONS.map(({ q, a }) => (
-              <Accordion.Item key={q} value={q}>
-                <Accordion.Control>
-                  <Text fw={700}>{q}</Text>
-                </Accordion.Control>
-                <Accordion.Panel>
-                  <Text className="muted" lh={1.6}>
-                    {a}
-                  </Text>
-                </Accordion.Panel>
-              </Accordion.Item>
-            ))}
-          </Accordion>
-          <Text className="muted">
-            Still stuck? Call either office ({HOURS.toLowerCase()}) or email{" "}
-            <Anchor href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</Anchor>.
-          </Text>
-        </Stack>
-      </Container>
+      <div className="page page-narrow">
+        <header className="page-head">
+          <div className="page-kicker">Help</div>
+          <h1 className="page-title">Questions, answered.</h1>
+        </header>
+        <Accordion className="faq" variant="separated" radius={16} chevronPosition="right">
+          {QUESTIONS.map(({ q, a }) => (
+            <Accordion.Item key={q} value={q}>
+              <Accordion.Control>{q}</Accordion.Control>
+              <Accordion.Panel>
+                <Text className="muted" lh={1.6}>
+                  {a}
+                </Text>
+              </Accordion.Panel>
+            </Accordion.Item>
+          ))}
+        </Accordion>
+        <div className="tag" style={{ marginTop: 32 }}>
+          <div className="tag-kicker">Still stuck?</div>
+          <h1 style={{ fontSize: 30 }}>Talk to a person.</h1>
+          <p>
+            Call either office, {HOURS.charAt(0).toLowerCase() + HOURS.slice(1)}, or email{" "}
+            <Anchor href={`mailto:${CONTACT_EMAIL}`} c="#9fb8de">
+              {CONTACT_EMAIL}
+            </Anchor>
+            .
+          </p>
+          <Button component={Link} to="/contact" size="md" variant="white" color="dark">
+            Office details
+          </Button>
+        </div>
+      </div>
     </PublicPage>
   );
 }

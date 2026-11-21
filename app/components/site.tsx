@@ -1,6 +1,6 @@
-import { Anchor, Burger, Button, Container, Drawer, Group, Stack, Text } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
-import { NavLink, Link } from "react-router";
+import { Anchor, Button, Group, Stack, Text } from "@mantine/core";
+import { IconCalculator, IconHelpCircle, IconPhone, IconPlus, IconSearch } from "@tabler/icons-react";
+import { Link, NavLink } from "react-router";
 
 const NAV = [
   { to: "/tracking", label: "Track" },
@@ -9,39 +9,33 @@ const NAV = [
   { to: "/contact", label: "Contact" },
 ];
 
+// Phone tab bar for the public site, same shape as the customer app's.
+const BAR = [
+  { to: "/tracking", label: "Track", icon: IconSearch },
+  { to: "/pricing", label: "Prices", icon: IconCalculator },
+  { to: "/form", label: "Drop-off", icon: IconPlus, fab: true },
+  { to: "/faq", label: "Help", icon: IconHelpCircle },
+  { to: "/contact", label: "Contact", icon: IconPhone },
+];
+
 export function SiteHeader() {
-  const [opened, { toggle, close }] = useDisclosure(false);
   return (
-    <header className="site-header">
-      <Container size="lg" h={64}>
-        <Group h="100%" justify="space-between" wrap="nowrap">
-          <Link to="/" aria-label="SMTN Cargo home" style={{ display: "flex" }}>
-            <img src="/logo.png" alt="" width={56} height={56} style={{ margin: "-4px 0" }} />
-          </Link>
-          <Group gap={4} wrap="nowrap">
-            <Group gap={4} className="site-nav" visibleFrom="sm" component="nav">
-              {NAV.map((item) => (
-                <NavLink key={item.to} to={item.to} prefetch="intent">
-                  {item.label}
-                </NavLink>
-              ))}
-            </Group>
-            <Button component={Link} to="/account" size="sm" ml={8}>
-              Sign in
-            </Button>
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" aria-label="Open menu" ml={4} />
-          </Group>
-        </Group>
-      </Container>
-      <Drawer opened={opened} onClose={close} hiddenFrom="sm" size="xs" position="right">
-        <Stack className="site-nav" gap={4} component="nav">
+    <header className="cust-top">
+      <div className="cust-top-inner" style={{ maxWidth: 1180 }}>
+        <Link to="/" className="cust-brand" aria-label="SMTN Cargo home">
+          <img src="/logo.png" alt="" />
+        </Link>
+        <nav className="cust-tabs" aria-label="Main">
           {NAV.map((item) => (
-            <NavLink key={item.to} to={item.to} onClick={close}>
+            <NavLink key={item.to} to={item.to} prefetch="intent" className={({ isActive }) => (isActive ? "active" : "")}>
               {item.label}
             </NavLink>
           ))}
-        </Stack>
-      </Drawer>
+        </nav>
+        <Button component={Link} to="/account" size="sm" radius="xl" px="md">
+          Sign in
+        </Button>
+      </div>
     </header>
   );
 }
@@ -68,48 +62,111 @@ export const OFFICES = [
 export const HOURS = "Monday to Friday 9 am – 5 pm, Saturday 12 pm – 4 pm";
 export const CONTACT_EMAIL = "info@smtninternational.com";
 
+/** An office as a ticket: address with directions, phone with a call link. */
+export function OfficeTicket({ office }: { office: (typeof OFFICES)[number] }) {
+  return (
+    <div className="ticket office">
+      <div className="ticket-band">
+        <span>{office.name}</span>
+        <b>{office.code}</b>
+      </div>
+      <div className="ticket-row">
+        <div>
+          <small>Address</small>
+          {office.address}
+        </div>
+        <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(office.address)}`} target="_blank" rel="noreferrer" style={{ color: "var(--blue)", flexShrink: 0 }}>
+          Directions
+        </a>
+      </div>
+      <div className="ticket-row">
+        <div>
+          <small>Phone</small>
+          <a href={`tel:${office.tel}`} style={{ color: "var(--ink)" }}>
+            {office.phone}
+          </a>
+        </div>
+        <a href={`tel:${office.tel}`} style={{ color: "var(--blue)", flexShrink: 0 }}>
+          Call
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export function SiteFooter() {
   return (
-    <footer className="site-footer" style={{ borderTop: "1px solid var(--line)" }}>
-      <Container size="lg" py={40}>
-        <Group justify="space-between" align="flex-start" gap={32}>
-          <Stack gap={6} maw={320}>
-            <Text fw={800}>SMTN International</Text>
-            <Text fz="sm" className="muted">
-              Parcels and barrels between Toronto and Lagos since 2010.
+    <footer className="site-foot">
+      <div className="site-foot-inner">
+        <div className="site-foot-brand">
+          <div className="auth-route wide" aria-hidden>
+            YYZ <span>⇄</span> LOS
+          </div>
+          <Text fw={800} fz="lg" mt={8} c="white">
+            SMTN International
+          </Text>
+          <Text fz="sm" c="#b3b3b3" mt={4} maw={300}>
+            Parcels and barrels between Toronto and Lagos since 2010.
+          </Text>
+          <Anchor href={`mailto:${CONTACT_EMAIL}`} fz="sm" c="#9fb8de" mt={10} display="block">
+            {CONTACT_EMAIL}
+          </Anchor>
+        </div>
+        {OFFICES.map((office) => (
+          <Stack gap={4} key={office.code} className="site-foot-office">
+            <Text fw={800} c="white">
+              {office.name}
             </Text>
-            <Anchor href={`mailto:${CONTACT_EMAIL}`} fz="sm">
-              {CONTACT_EMAIL}
+            <Text fz="sm" c="#b3b3b3">
+              {office.address}
+            </Text>
+            <Anchor href={`tel:${office.tel}`} fz="sm" c="#9fb8de">
+              {office.phone}
             </Anchor>
           </Stack>
-          {OFFICES.map((office) => (
-            <Stack gap={4} key={office.code} maw={260}>
-              <Text fw={700} fz="sm">
-                {office.name}
-              </Text>
-              <Text fz="sm" className="muted">
-                {office.address}
-              </Text>
-              <Anchor href={`tel:${office.tel}`} fz="sm">
-                {office.phone}
-              </Anchor>
-            </Stack>
+        ))}
+        <Stack gap={6} className="site-foot-links">
+          {[...NAV, { to: "/form", label: "Drop-off form" }, { to: "/account", label: "Your account" }].map((item) => (
+            <Anchor key={item.to} component={Link} to={item.to} fz="sm" c="#d9d9d9">
+              {item.label}
+            </Anchor>
           ))}
-        </Group>
-        <Text fz="xs" className="muted" mt={32}>
+        </Stack>
+      </div>
+      <Group justify="space-between" className="site-foot-base">
+        <Text fz="xs" c="#8a8a8a">
           © {new Date().getFullYear()} SMTN International
         </Text>
-      </Container>
+        <Text fz="xs" c="#8a8a8a">
+          {HOURS}
+        </Text>
+      </Group>
     </footer>
+  );
+}
+
+export function SiteBar() {
+  return (
+    <nav className="cust-bar" aria-label="Main">
+      {BAR.map(({ to, label, icon: Icon, fab }) => (
+        <NavLink key={to} to={to} prefetch="intent" className={({ isActive }) => [fab ? "cust-fab" : "", isActive ? "active" : ""].join(" ")}>
+          <span>
+            <Icon size={fab ? 26 : 22} stroke={fab ? 2.4 : 1.8} />
+          </span>
+          <span>{label}</span>
+        </NavLink>
+      ))}
+    </nav>
   );
 }
 
 export function PublicPage({ children }: { children: React.ReactNode }) {
   return (
-    <>
+    <div className="site">
       <SiteHeader />
       <main>{children}</main>
       <SiteFooter />
-    </>
+      <SiteBar />
+    </div>
   );
 }

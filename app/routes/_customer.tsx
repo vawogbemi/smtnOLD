@@ -6,7 +6,6 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { PublicPage, SiteFooter } from "~/components/site";
 import { clerkConfigured, customerPreview } from "~/lib/customer-auth.server";
 import { CustomerSessionContext, useCustomerSession, type CustomerSession } from "~/lib/customer-session";
-import "~/styles/customer.css";
 import type { Route } from "./+types/_customer";
 
 // The customer self-serve app: /form, /account and the sign-in pages.

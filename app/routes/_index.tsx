@@ -1,8 +1,10 @@
-import { Anchor, Box, Button, Container, Group, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { Anchor, Button, Group, Text } from "@mantine/core";
+import { IconArrowRight, IconBarrel, IconPlane } from "@tabler/icons-react";
 import { Form, Link } from "react-router";
 import { QuoteCalculator } from "~/components/QuoteCalculator";
-import { HOURS, OFFICES, PublicPage } from "~/components/site";
-import { formatMoney } from "~/lib/pricing";
+import { HOURS, OFFICES, OfficeTicket, PublicPage } from "~/components/site";
+import { findLane, formatMoney } from "~/lib/pricing";
+import type { City } from "~/lib/types";
 import type { Route } from "./+types/_index";
 
 export const links: Route.LinksFunction = () => [
@@ -19,164 +21,192 @@ export const meta: Route.MetaFunction = () => [
   },
 ];
 
+// Prices come straight from the price list so this page can't drift from it.
+function airRange(from: City) {
+  const lane = findLane(from, from === "toronto" ? "lagos" : "toronto", "air");
+  if (!lane || lane.method !== "air") return { price: "", unit: "" };
+  const rates = lane.tiers.map((t) => t.perKg);
+  const heavy = lane.tiers[lane.tiers.length - 1].fromKg;
+  return {
+    price: `${formatMoney(Math.min(...rates), lane.currency)}–${formatMoney(Math.max(...rates), lane.currency)}`,
+    unit: `per kg · cheapest from ${heavy} kg`,
+  };
+}
+const barrels = findLane("toronto", "lagos", "ocean");
+const barrelPrices = barrels && barrels.method === "ocean" ? barrels.barrels : { small: 0, large: 0 };
+
+const ROUTES = [
+  { from: "YYZ", to: "LOS", icon: IconPlane, title: "Toronto to Lagos by air", body: "Boxes, priced by the kilo.", ...airRange("toronto") },
+  {
+    from: "YYZ",
+    to: "LOS",
+    icon: IconBarrel,
+    title: "Toronto to Lagos by sea",
+    body: "Barrels, one price each.",
+    price: formatMoney(barrelPrices.small, "CAD"),
+    unit: `small · ${formatMoney(barrelPrices.large, "CAD")} large`,
+  },
+  { from: "LOS", to: "YYZ", icon: IconPlane, title: "Lagos to Toronto by air", body: "Boxes, priced by the kilo.", ...airRange("lagos") },
+];
+
 const STEPS = [
-  {
-    title: "Drop off",
-    body: "Bring your boxes or barrels to our Mississauga or Lagos office. We weigh, measure and label every piece.",
-  },
-  {
-    title: "Get your reference",
-    body: "We email you a reference number. It's your tracking number and your pickup ticket.",
-  },
-  {
-    title: "Follow it",
-    body: "Check where it is anytime. We email you again the moment it's ready for pickup.",
-  },
-  {
-    title: "Pick up",
-    body: "Show your pickup pass at the destination office, or ask us to deliver it.",
-  },
+  { title: "Fill in your form", body: "Sender, receiver and what's inside, on your phone before you leave home.", isNew: true },
+  { title: "Drop off", body: "Bring your boxes or barrels to Mississauga or Lagos. We weigh, measure and label every piece." },
+  { title: "Track it", body: "Your reference number is your tracking number. Check it any time." },
+  { title: "Pick up", body: "We email a pickup pass when it lands. Show it at the counter, or ask us to deliver." },
 ];
 
 export default function Home() {
   return (
     <PublicPage>
-      <section className="hero">
-        <Container size="lg" py={{ base: 56, sm: 96 }} pos="relative" style={{ zIndex: 1 }}>
-          <Stack gap={28}>
-            <h1 className="route-code wide" aria-label="Toronto to Lagos and back">
-              <span>YYZ</span>
-              <span className="arrow" aria-hidden>
-                ⇄
-              </span>
-              <span>LOS</span>
-            </h1>
-            <Text fz={{ base: "lg", sm: 22 }} maw={560} c="#e6e6e6" lh={1.45}>
-              Parcels and barrels between Toronto and Lagos, by air and sea, since 2010.
-            </Text>
-            <Form method="get" action="/tracking" className="hero-track" role="search">
-              <label htmlFor="hero-ref" className="sr-only" style={{ position: "absolute", left: -9999 }}>
+      <section className="home-hero">
+        <div className="home-hero-inner">
+          <h1 className="home-route" aria-label="Toronto to Lagos and back">
+            YYZ<span aria-hidden>⇄</span>LOS
+          </h1>
+          <h2>Parcels and barrels between Toronto and Lagos, by air and sea, since 2010.</h2>
+        </div>
+      </section>
+
+      <div className="home-ticket-wrap">
+        <div className="home-ticket">
+          <div className="home-ticket-part">
+            <h3>Track a shipment</h3>
+            <Form method="get" action="/tracking" className="home-track" role="search">
+              <label htmlFor="hero-ref" style={{ position: "absolute", left: -9999 }}>
                 Reference number
               </label>
-              <input
-                id="hero-ref"
-                name="ref"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="Reference number, e.g. 1417"
-                required
-              />
-              <Button type="submit" size="md" color="smtn">
+              <input id="hero-ref" name="ref" inputMode="numeric" autoComplete="off" placeholder="e.g. 1417" required />
+              <Button type="submit" size="md">
                 Track
               </Button>
             </Form>
-            <Group gap="lg">
-              <Button component={Link} to="/form" variant="white" color="dark" size="sm">
-                Fill in your drop-off form
+            <Text fz="sm" className="muted" mt={10}>
+              It's on your receipt email and every box label.
+            </Text>
+          </div>
+          <div className="home-ticket-cut" aria-hidden />
+          <div className="home-ticket-part">
+            <h3>Sending something?</h3>
+            <Text className="muted" fz="sm" mb={12}>
+              Fill in your drop-off form at home. At the counter we just scan your code.
+            </Text>
+            <Group gap="sm">
+              <Button component={Link} to="/form" size="md" color="dark" rightSection={<IconArrowRight size={18} />}>
+                Drop-off form
               </Button>
-              <Anchor component={Link} to="/pricing" c="white" fw={600} underline="always">
+              <Anchor component={Link} to="/pricing" fw={700} fz="sm">
                 See prices
               </Anchor>
-              <Anchor component={Link} to="/contact" c="white" fw={600} underline="always">
-                Find an office
-              </Anchor>
             </Group>
-          </Stack>
-        </Container>
+          </div>
+        </div>
+      </div>
+
+      <section className="band">
+        <div className="band-inner">
+          <h2 className="band-title">Three routes, one team.</h2>
+          <p className="band-lead">Shipping is paid where you drop off. Clearance is paid where you pick up.</p>
+          <div className="route-cards">
+            {ROUTES.map((r) => (
+              <Link key={r.title} to="/pricing" className="route-card">
+                <div className="route-card-band">
+                  <span>
+                    {r.from} → {r.to}
+                  </span>
+                  <r.icon size={22} />
+                </div>
+                <div className="route-card-body">
+                  <strong>{r.title}</strong>
+                  <span>{r.body}</span>
+                  <div className="route-card-price num">
+                    {r.price}
+                    <small>{r.unit}</small>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
       </section>
 
-      <Container size="lg" className="section">
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing={48}>
-          <Stack gap="md">
-            <Title order={2} fz={{ base: 28, sm: 36 }}>
-              What will it cost?
-            </Title>
-            <Text className="muted" maw={460} fz="lg">
-              Air cargo is priced by the kilogram. Big, light boxes are priced by size instead, so
-              measure before you pack.
-            </Text>
-            <Stack gap={10} mt="sm">
-              <PriceLine label="Toronto → Lagos by air" value={`from ${formatMoney(11, "CAD")}/kg`} />
-              <PriceLine label="Lagos → Toronto by air" value={`from ${formatMoney(5500, "NGN")}/kg`} />
-              <PriceLine label="Ocean barrel to Lagos" value={`${formatMoney(300, "CAD")} small, ${formatMoney(380, "CAD")} large`} />
-            </Stack>
-            <Anchor component={Link} to="/pricing" fw={700} mt="xs">
+      <section className="band band-soft">
+        <div className="band-inner">
+          <h2 className="band-title">How it works</h2>
+          <ol className="howto">
+            {STEPS.map((step) => (
+              <li key={step.title} data-new={step.isNew || undefined}>
+                <strong>
+                  {step.title}
+                  {step.isNew && <em>New</em>}
+                </strong>
+                <p>{step.body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="band">
+        <div className="band-inner calc-grid">
+          <div>
+            <h2 className="band-title">What will it cost?</h2>
+            <p className="band-lead">
+              Air boxes are charged on the actual weight or the size weight, whichever is higher. Measure before you pack, then try it here.
+            </p>
+            <Anchor component={Link} to="/pricing" fw={800} mt={16} display="inline-block">
               Full price list
             </Anchor>
-          </Stack>
+          </div>
           <QuoteCalculator />
-        </SimpleGrid>
-      </Container>
+        </div>
+      </section>
 
-      <Box style={{ background: "var(--surface)", borderBlock: "1px solid var(--line)" }}>
-        <Container size="lg" className="section">
-          <Title order={2} fz={{ base: 28, sm: 36 }} mb={36}>
-            How shipping with us works
-          </Title>
-          <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing={32}>
-            {STEPS.map((step, i) => (
-              <Stack key={step.title} gap={8}>
-                <Text className="wide num" fw={900} fz={44} lh={1} c="smtn.6">
-                  {i + 1}
-                </Text>
-                <Text fw={800} fz="lg">
-                  {step.title}
-                </Text>
-                <Text className="muted">{step.body}</Text>
-              </Stack>
-            ))}
-          </SimpleGrid>
-        </Container>
-      </Box>
-
-      <Container size="lg" className="section">
-        <Group justify="space-between" align="flex-end" mb={28}>
-          <Title order={2} fz={{ base: 28, sm: 36 }}>
-            Two offices, one route
-          </Title>
-          <Text className="muted">{HOURS}</Text>
-        </Group>
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing={24}>
-          {OFFICES.map((office) => (
-            <div key={office.code} className="label">
-              <div className="label-band">
-                <span>{office.name}</span>
-                <span className="wide" style={{ fontWeight: 900 }}>
-                  {office.code}
-                </span>
+      <section className="band" style={{ paddingTop: 0 }}>
+        <div className="band-inner">
+          <div className="promo">
+            <div>
+              <div className="auth-route wide" aria-hidden>
+                Skip the queue
               </div>
-              <Stack p={20} gap={6}>
-                <Text fz="lg" fw={700}>
-                  {office.address}
-                </Text>
-                <Group gap="lg" mt={6}>
-                  <Anchor href={`tel:${office.tel}`} fw={700}>
-                    {office.phone}
-                  </Anchor>
-                  <Anchor
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(office.address)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Directions
-                  </Anchor>
-                </Group>
-              </Stack>
+              <h2>Your form, filled in before you arrive.</h2>
+              <p>Sign in with Google, Apple or email. Save the people you send to, see every order, and get a code to show at the counter.</p>
+              <Group gap="sm">
+                <Button component={Link} to="/form" size="lg">
+                  Start a drop-off form
+                </Button>
+                <Button component={Link} to="/account" size="lg" variant="white" color="dark">
+                  Sign in
+                </Button>
+              </Group>
             </div>
-          ))}
-        </SimpleGrid>
-      </Container>
+            <div className="promo-stub" aria-hidden>
+              <div className="stub-code">K7QM2X</div>
+              <div className="promo-stub-body">
+                <small>Drop-off code</small>
+                <strong>To Chidi in Lagos</strong>
+                <span className="muted">2 boxes · Clothes and shoes</span>
+                <Text fz="sm" fw={750} c="blue">
+                  Show this at the counter
+                </Text>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="band band-soft">
+        <div className="band-inner">
+          <h2 className="band-title">Two offices, one route.</h2>
+          <p className="band-lead">{HOURS}.</p>
+          <div className="offices">
+            {OFFICES.map((office) => (
+              <OfficeTicket key={office.code} office={office} />
+            ))}
+          </div>
+        </div>
+      </section>
     </PublicPage>
   );
 }
 
-function PriceLine({ label, value }: { label: string; value: string }) {
-  return (
-    <Group justify="space-between" py={10} style={{ borderBottom: "1px solid var(--line)" }} wrap="nowrap">
-      <Text fw={600}>{label}</Text>
-      <Text fw={800} className="num" ta="right">
-        {value}
-      </Text>
-    </Group>
-  );
-}

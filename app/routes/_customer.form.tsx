@@ -19,9 +19,9 @@ export async function loader(args: Route.LoaderArgs) {
 }
 
 const LANES: { value: string; from: City; to: City; method: Method; label: string; hint: string; price: string }[] = [
-  { value: "toronto-lagos-air", from: "toronto", to: "lagos", method: "air", label: "Toronto → Lagos by air", hint: "Boxes · about 2 weeks", price: "from $11/kg" },
-  { value: "toronto-lagos-ocean", from: "toronto", to: "lagos", method: "ocean", label: "Toronto → Lagos by sea", hint: "Barrels · about 8 weeks", price: "from $300" },
-  { value: "lagos-toronto-air", from: "lagos", to: "toronto", method: "air", label: "Lagos → Toronto by air", hint: "Boxes · about 2 weeks", price: "from ₦5,500/kg" },
+  { value: "toronto-lagos-air", from: "toronto", to: "lagos", method: "air", label: "Toronto → Lagos by air", hint: "Boxes, priced by weight", price: "from $11/kg" },
+  { value: "toronto-lagos-ocean", from: "toronto", to: "lagos", method: "ocean", label: "Toronto → Lagos by sea", hint: "Barrels, one price each", price: "from $300" },
+  { value: "lagos-toronto-air", from: "lagos", to: "toronto", method: "air", label: "Lagos → Toronto by air", hint: "Boxes, priced by weight", price: "from ₦5,500/kg" },
 ];
 
 export async function action(args: Route.ActionArgs) {
@@ -213,15 +213,15 @@ export default function DropoffForm({ loaderData, actionData }: Route.ComponentP
                   type="button"
                   role="radio"
                   aria-checked={l.value === lane}
-                  className="lane"
+                  className="route-opt"
                   data-active={l.value === lane || undefined}
                   onClick={() => setLane(l.value)}
                 >
-                  <span className="lane-icon">{l.method === "air" ? <IconPlane size={22} /> : <IconBarrel size={22} />}</span>
-                  <span className="lane-text">
+                  <span className="route-opt-icon">{l.method === "air" ? <IconPlane size={22} /> : <IconBarrel size={22} />}</span>
+                  <span className="route-opt-text">
                     <strong>{l.label}</strong>
                     <span>{l.hint}</span>
-                    <span className="lane-price">{l.price}</span>
+                    <span className="route-opt-price">{l.price}</span>
                   </span>
                 </button>
               ))}

@@ -1,5 +1,5 @@
-import { Alert, Anchor, Button, Container, Group, Stack, Text } from "@mantine/core";
-import { IconCircleCheck } from "@tabler/icons-react";
+import { Alert, Anchor, Button, Group, Stack, Text } from "@mantine/core";
+import { IconArrowLeft, IconCircleCheck } from "@tabler/icons-react";
 import QRCode from "qrcode";
 import { Form, Link, redirect } from "react-router";
 import { PublicPage } from "~/components/site";
@@ -47,93 +47,84 @@ export default function PickupPass({ loaderData }: Route.ComponentProps) {
 
   return (
     <PublicPage>
-      <Container size="xs" py={{ base: 32, sm: 64 }}>
-        <Stack gap="lg">
-          <div className="label">
-            <div className="label-band">
-              <span>Pickup pass</span>
-              <span className="wide">{CITY[pass.to].code}</span>
-            </div>
-            <Stack p={24} gap="lg" align="center">
-              <div className="label-ref wide num">{referenceCode(pass.id)}</div>
-              <div
-                aria-label="QR code for staff"
-                role="img"
-                style={{ width: 200, height: 200 }}
-                dangerouslySetInnerHTML={{ __html: qr }}
-              />
-              <Stack gap={2} align="center">
-                <Text fz="sm" className="muted">
-                  For
-                </Text>
-                <Text fw={800} fz="xl">
-                  {pass.receiverName || "—"}
-                </Text>
-              </Stack>
-            </Stack>
-            <div className="label-grid">
-              <div>
-                <Text fz="xs" className="muted" fw={600}>
-                  {pass.boxNumbers.length ? "Box numbers" : "Packages"}
-                </Text>
-                <Text fw={900} fz={28} className="wide num">
-                  {pass.boxNumbers.length ? boxRange(pass.boxNumbers) : pass.packages}
-                </Text>
-              </div>
-              <div>
-                <Text fz="xs" className="muted" fw={600}>
-                  Balance
-                </Text>
-                {owed ? (
-                  <Stack gap={0}>
-                    {pass.shipping > 0 && (
-                      <Text fw={800} c="red.7" className="num">
-                        {formatMoney(pass.shipping, shippingCurrency(pass.from))} shipping
-                      </Text>
-                    )}
-                    {pass.clearance > 0 && (
-                      <Text fw={800} c="red.7" className="num">
-                        {formatMoney(pass.clearance, clearanceCurrency(pass.to))} clearance
-                      </Text>
-                    )}
-                  </Stack>
-                ) : (
-                  <Text fw={800} c="green.7">
-                    Paid
-                  </Text>
-                )}
-              </div>
+      <div className="page" style={{ maxWidth: 460 }}>
+        <Anchor component={Link} to=".." relative="path" fz="sm" fw={600}>
+          <IconArrowLeft size={14} style={{ verticalAlign: -2 }} /> Tracking
+        </Anchor>
+
+        {notYet && (
+          <Alert color="blue" variant="light" title="Not ready yet" mt="md">
+            This order hasn't arrived in {CITY[pass.to].name}. We'll email you when it's ready.
+          </Alert>
+        )}
+
+        <div className="ticket" style={{ marginTop: 16 }}>
+          <div className="ticket-band">
+            <span>Pickup pass</span>
+            <b>{CITY[pass.to].code}</b>
+          </div>
+          <Stack p="20px 16px 24px" gap={14} align="center">
+            <div className="ticket-code num">{referenceCode(pass.id)}</div>
+            <div className="ticket-qr" dangerouslySetInnerHTML={{ __html: qr }} role="img" aria-label="QR code for staff" />
+            <Text fz="sm" className="muted" ta="center" maw={300}>
+              {pass.received ? "Already picked up." : `Show this at the ${CITY[pass.to].office}. Turn your screen brightness up.`}
+            </Text>
+          </Stack>
+          <div className="ticket-tear" />
+          <div className="ticket-row">
+            <div>
+              <small>For</small>
+              <strong>{pass.receiverName || "—"}</strong>
             </div>
           </div>
+          <div className="ticket-row">
+            <div>
+              <small>{pass.boxNumbers.length ? "Box numbers" : "Packages"}</small>
+              <span className="wide num" style={{ fontWeight: 900, fontSize: 22 }}>
+                {pass.boxNumbers.length ? boxRange(pass.boxNumbers) : pass.packages}
+              </span>
+            </div>
+          </div>
+          <div className="ticket-row">
+            <div>
+              <small>Balance</small>
+              {owed ? (
+                <Stack gap={0}>
+                  {pass.shipping > 0 && (
+                    <Text fw={800} c="red.7" className="num">
+                      {formatMoney(pass.shipping, shippingCurrency(pass.from))} shipping
+                    </Text>
+                  )}
+                  {pass.clearance > 0 && (
+                    <Text fw={800} c="red.7" className="num">
+                      {formatMoney(pass.clearance, clearanceCurrency(pass.to))} clearance
+                    </Text>
+                  )}
+                </Stack>
+              ) : (
+                <Text fw={800} c="green.7">
+                  Paid
+                </Text>
+              )}
+            </div>
+          </div>
+        </div>
 
-          {notYet && (
-            <Alert color="smtn" variant="light" title="Not ready yet">
-              This order hasn't arrived in {CITY[pass.to].name}. We'll email you when it's ready.
-            </Alert>
-          )}
-
-          {pass.received ? (
-            <Group gap={8} c="green.7">
-              <IconCircleCheck />
-              <Text fw={700}>Picked up</Text>
-            </Group>
-          ) : isStaff ? (
-            <Form method="post">
+        {pass.received ? (
+          <Group gap={8} c="green.7" mt="lg" justify="center">
+            <IconCircleCheck />
+            <Text fw={700}>Picked up</Text>
+          </Group>
+        ) : (
+          isStaff && (
+            <Form method="post" style={{ marginTop: 20 }}>
               <Button type="submit" fullWidth size="lg" color="green" disabled={notYet}>
                 Record pickup
               </Button>
             </Form>
-          ) : (
-            <Text fz="sm" className="muted" ta="center">
-              Show this screen at the {CITY[pass.to].office}. Staff scan the code to hand over your packages.
-            </Text>
-          )}
-
-          <Anchor component={Link} to=".." relative="path" ta="center" fz="sm">
-            Back to tracking
-          </Anchor>
-        </Stack>
-      </Container>
+          )
+        )}
+      </div>
     </PublicPage>
   );
 }

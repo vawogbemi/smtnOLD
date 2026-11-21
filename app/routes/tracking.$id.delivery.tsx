@@ -1,15 +1,5 @@
-import {
-  Alert,
-  Anchor,
-  Button,
-  Container,
-  SegmentedControl,
-  Stack,
-  Text,
-  TextInput,
-  Textarea,
-  Title,
-} from "@mantine/core";
+import { Anchor, Button, Stack, Text, TextInput, Textarea } from "@mantine/core";
+import { IconArrowLeft, IconCar, IconSteeringWheel, IconTruckDelivery } from "@tabler/icons-react";
 import { useState } from "react";
 import { Form, Link, redirect, useNavigation } from "react-router";
 import { PublicPage } from "~/components/site";
@@ -59,6 +49,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   return { sent: true };
 }
 
+const KIND_INFO: Record<string, { icon: typeof IconTruckDelivery; hint: string }> = {
+  Courier: { icon: IconTruckDelivery, hint: "A courier company brings it to you." },
+  Uber: { icon: IconCar, hint: "Sent with an Uber driver. We sort the details by phone." },
+  "Our driver": { icon: IconSteeringWheel, hint: "Our own driver brings it to you." },
+};
+
 export default function DeliveryRequest({ loaderData, actionData }: Route.ComponentProps) {
   const { order } = loaderData;
   const [kind, setKind] = useState("Courier");
@@ -67,51 +63,69 @@ export default function DeliveryRequest({ loaderData, actionData }: Route.Compon
 
   return (
     <PublicPage>
-      <Container size="xs" py={{ base: 32, sm: 64 }}>
-        <Stack gap="lg">
-          <div>
-            <Text fz="sm" fw={700} className="muted wide num">
-              {referenceCode(order.id)}
-            </Text>
-            <Title order={1} fz={{ base: 30, sm: 38 }}>
-              Request delivery
-            </Title>
-            <Text className="muted" mt={6}>
-              We'll call you to confirm the cost and a time once it's in {CITY[order.to].name}.
-            </Text>
-          </div>
+      <div className="page page-narrow">
+        <Anchor component={Link} to={`/tracking/${order.id}`} fz="sm" fw={600}>
+          <IconArrowLeft size={14} style={{ verticalAlign: -2 }} /> Order {referenceCode(order.id)}
+        </Anchor>
+        <header className="page-head" style={{ marginTop: 12 }}>
+          <h1 className="page-title">Request delivery</h1>
+          <p className="page-lead">We'll call you to confirm the cost and a time once it's in {CITY[order.to].name}.</p>
+        </header>
 
-          {actionData && "sent" in actionData ? (
-            <Alert color="green" title="Request sent">
-              Our {CITY[order.to].name} team has your request and will call you.{" "}
-              <Anchor component={Link} to={`/tracking/${order.id}`}>
-                Back to tracking
-              </Anchor>
-            </Alert>
-          ) : (
-            <Form method="post">
-              <Stack gap="md">
-                <input type="hidden" name="kind" value={kind} />
-                <input type="text" name="website" tabIndex={-1} autoComplete="off" style={{ position: "absolute", left: -9999 }} aria-hidden />
-                <div>
-                  <Text fw={600} fz="sm" mb={6}>
-                    How should it get to you?
-                  </Text>
-                  <SegmentedControl fullWidth value={kind} onChange={setKind} data={KINDS} />
-                </div>
-                {kind !== "Uber" && (
-                  <TextInput name="address" label="Delivery address" autoComplete="street-address" required error={errors?.address} />
-                )}
-                <TextInput name="phone" label="Phone" inputMode="tel" autoComplete="tel" required error={errors?.phone} />
-                <Textarea name="notes" label="Notes" description="Gate codes, best time to call, anything the driver should know." autosize minRows={3} />
-                <Button type="submit" size="md" loading={busy}>
-                  Send request
-                </Button>
-              </Stack>
-            </Form>
-          )}
-        </Stack>
-      </Container>
+        {actionData && "sent" in actionData ? (
+          <div className="tag">
+            <div className="tag-kicker">Request sent</div>
+            <h1 style={{ fontSize: 30 }}>We'll call you.</h1>
+            <p>Our {CITY[order.to].name} team has your request and will be in touch to arrange it.</p>
+            <Button component={Link} to={`/tracking/${order.id}`} size="md" variant="white" color="dark">
+              Back to tracking
+            </Button>
+          </div>
+        ) : (
+          <Form method="post">
+            <input type="hidden" name="kind" value={kind} />
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" style={{ position: "absolute", left: -9999 }} aria-hidden />
+            <Stack gap="lg">
+              <div role="radiogroup" aria-label="How should it get to you?">
+                <Text fw={650} mb={8}>
+                  How should it get to you?
+                </Text>
+                {KINDS.map((k) => {
+                  const info = KIND_INFO[k];
+                  return (
+                    <button key={k} type="button" role="radio" aria-checked={kind === k} className="route-opt" data-active={kind === k || undefined} onClick={() => setKind(k)}>
+                      <span className="route-opt-icon">
+                        <info.icon size={22} />
+                      </span>
+                      <span className="route-opt-text">
+                        <strong>{k}</strong>
+                        <span>{info.hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="cust-form">
+                <Stack gap="md">
+                  {kind !== "Uber" && <TextInput name="address" label="Delivery address" autoComplete="street-address" required error={errors?.address} />}
+                  <TextInput name="phone" label="Phone" inputMode="tel" autoComplete="tel" required error={errors?.phone} />
+                  <Textarea
+                    name="notes"
+                    label="Notes (optional)"
+                    description="Gate codes, best time to call, anything the driver should know."
+                    inputWrapperOrder={["label", "input", "description", "error"]}
+                    autosize
+                    minRows={3}
+                  />
+                </Stack>
+              </div>
+              <Button type="submit" size="lg" loading={busy}>
+                Send request
+              </Button>
+            </Stack>
+          </Form>
+        )}
+      </div>
     </PublicPage>
   );
 }

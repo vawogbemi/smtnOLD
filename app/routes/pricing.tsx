@@ -1,4 +1,4 @@
-import { Container, Group, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
+import { Stack, Table, Text } from "@mantine/core";
 import { QuoteCalculator } from "~/components/QuoteCalculator";
 import { MethodIcon } from "~/components/shipping";
 import { PublicPage } from "~/components/site";
@@ -72,7 +72,7 @@ function LaneTable({ lane }: { lane: Lane }) {
       </Table>
       {lane.flatItems && (
         <div>
-          <Text fw={700} mb={6}>
+          <Text fw={700} mb={6} px={16}>
             Electronics, priced per item
           </Text>
           <Table>
@@ -96,43 +96,42 @@ function LaneTable({ lane }: { lane: Lane }) {
 export default function Pricing() {
   return (
     <PublicPage>
-      <Container size="lg" py={{ base: 40, sm: 72 }}>
-        <Stack gap={8} mb={40} maw={640}>
-          <Title order={1} fz={{ base: 34, sm: 44 }}>
-            Prices
-          </Title>
-          <Text className="muted" fz="lg">
-            Air cargo is charged on the heavier of the actual weight and the size weight (length × width
-            × height in inches, divided by 366). Shipping is paid where you drop off; clearance is paid where
-            you pick up.
-          </Text>
-        </Stack>
-        <SimpleGrid cols={{ base: 1, md: 3 }} spacing={32}>
+      <div className="page">
+        <header className="page-head">
+          <div className="page-kicker">YYZ ⇄ LOS</div>
+          <h1 className="page-title">Prices</h1>
+          <p className="page-lead">
+            Air cargo is charged on the heavier of the actual weight and the size weight (length × width × height in inches, divided by 366).
+            Shipping is paid where you drop off; clearance is paid where you pick up.
+          </p>
+        </header>
+        <div className="price-cards">
           {LANES.map((lane) => (
-            <div className="lane" key={`${lane.from}-${lane.to}-${lane.method}`}>
-              <Group justify="space-between" mb={4}>
-                <Text className="lane-code wide">
+            <section className="ticket" key={`${lane.from}-${lane.to}-${lane.method}`}>
+              <div className="ticket-band">
+                <b>
                   {CITY[lane.from].code} → {CITY[lane.to].code}
-                </Text>
+                </b>
                 <MethodIcon method={lane.method} size={22} />
-              </Group>
-              <Text className="muted" mb="md">
-                {CITY[lane.from].name} to {CITY[lane.to].name} · {METHOD[lane.method]}
+              </div>
+              <Text fw={800} fz="lg" px={16} pt={14}>
+                {CITY[lane.from].name} to {CITY[lane.to].name}
+              </Text>
+              <Text className="muted" px={16} pb={6}>
+                {METHOD[lane.method]}
               </Text>
               <LaneTable lane={lane} />
-            </div>
+            </section>
           ))}
-        </SimpleGrid>
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing={48} mt={72}>
-          <Stack gap="sm">
-            <Title order={2}>Work out your price</Title>
-            <Text className="muted">
-              This is an estimate. We confirm the final price when we weigh and measure your boxes at the office.
-            </Text>
-          </Stack>
+        </div>
+        <div className="calc-grid" style={{ marginTop: 72 }}>
+          <div>
+            <h2 className="band-title">Work out your price</h2>
+            <p className="band-lead">This is an estimate. We confirm the final price when we weigh and measure your boxes at the office.</p>
+          </div>
           <QuoteCalculator />
-        </SimpleGrid>
-      </Container>
+        </div>
+      </div>
     </PublicPage>
   );
 }

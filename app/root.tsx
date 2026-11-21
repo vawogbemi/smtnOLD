@@ -3,6 +3,7 @@ import "@mantine/notifications/styles.css";
 import "@mantine/spotlight/styles.css";
 import "@mantine/dropzone/styles.css";
 import "./styles/app.css";
+import "./styles/customer.css";
 
 import {
   Button,

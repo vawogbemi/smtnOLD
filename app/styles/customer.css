@@ -121,8 +121,8 @@
   .cust[data-tabs] .cust-main {
     padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
-  .cust[data-tabs] .site-footer,
-  .cust[data-flow] .site-footer {
+  .cust[data-tabs] .site-foot,
+  .cust[data-flow] .site-foot {
     display: none;
   }
 }
@@ -636,7 +636,7 @@
   }
 }
 
-.lane {
+.route-opt {
   width: 100%;
   display: flex;
   align-items: center;
@@ -651,10 +651,10 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.lane + .lane {
+.route-opt + .route-opt {
   margin-top: 10px;
 }
-.lane-icon {
+.route-opt-icon {
   width: 46px;
   height: 46px;
   flex-shrink: 0;
@@ -664,40 +664,40 @@
   place-items: center;
   color: var(--ink);
 }
-.lane-text {
+.route-opt-text {
   flex: 1;
   min-width: 0;
 }
-.lane-text strong {
+.route-opt-text strong {
   display: block;
   font-size: 16px;
   line-height: 1.25;
 }
-.lane-text span {
+.route-opt-text span {
   display: block;
   color: var(--ink-3);
   font-size: 14px;
   margin-top: 2px;
 }
-.lane-text .lane-price {
+.route-opt-text .route-opt-price {
   margin-top: 6px;
   font-weight: 800;
   font-size: 14px;
   color: var(--ink);
 }
-.lane[data-active] .lane-price {
+.route-opt[data-active] .route-opt-price {
   color: var(--blue);
 }
-.lane[data-active] {
+.route-opt[data-active] {
   border-color: var(--blue);
   box-shadow: inset 0 0 0 1px var(--blue);
   background: var(--c-blue-soft);
 }
-.lane[data-active] .lane-icon {
+.route-opt[data-active] .route-opt-icon {
   background: var(--blue);
   color: #fff;
 }
-.lane:focus-visible {
+.route-opt:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
@@ -946,4 +946,553 @@
 }
 .auth-apple:hover {
   background: #222 !important;
+}
+
+/* ==========================================================================
+   Public site: same tag-and-ticket language as the customer app.
+   ========================================================================== */
+
+.site {
+  --c-pad: 16px;
+  --c-radius: 18px;
+  --c-soft: #f4f6f9;
+  --c-blue-soft: color-mix(in srgb, var(--blue) 9%, white);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.site > main {
+  flex: 1;
+}
+@media (min-width: 768px) {
+  .site {
+    --c-pad: 24px;
+  }
+}
+@media (max-width: 767px) {
+  .site .site-foot {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Black footer with a torn top edge. */
+.site-foot {
+  position: relative;
+  background: #000;
+  color: #fff;
+  margin-top: 24px;
+  padding: 44px var(--c-pad, 16px) 24px;
+}
+.site-foot::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 12px;
+  background: radial-gradient(circle at 8px 0, var(--paper) 6px, transparent 6.5px) 0 0 / 16px 12px repeat-x;
+}
+.site-foot-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  gap: 28px;
+}
+@media (min-width: 768px) {
+  .site-foot-inner {
+    grid-template-columns: 1.3fr 1fr 1fr 0.7fr;
+  }
+}
+.site-foot-base {
+  max-width: 1180px;
+  margin: 32px auto 0;
+  padding-top: 16px;
+  border-top: 1px solid #262626;
+}
+
+/* Page scaffolding */
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px var(--c-pad) 56px;
+}
+.page-narrow {
+  max-width: 680px;
+}
+.page-head {
+  margin-bottom: 28px;
+}
+.page-kicker {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--blue);
+}
+.page-title {
+  margin: 6px 0 0;
+  font-size: clamp(34px, 9vw, 56px);
+  line-height: 1;
+  font-weight: 900;
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+}
+.page-lead {
+  margin: 12px 0 0;
+  max-width: 58ch;
+  color: var(--ink-3);
+  font-size: 17px;
+  line-height: 1.5;
+}
+@media (min-width: 768px) {
+  .page {
+    padding-top: 56px;
+    padding-bottom: 80px;
+  }
+  .page-head {
+    margin-bottom: 40px;
+  }
+}
+
+.band {
+  padding: 56px 0;
+}
+@media (min-width: 768px) {
+  .band {
+    padding: 88px 0;
+  }
+}
+.band-soft {
+  background: var(--c-soft);
+}
+.band-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 var(--c-pad);
+}
+.band-title {
+  margin: 0;
+  font-size: clamp(28px, 6.5vw, 42px);
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.band-lead {
+  margin: 10px 0 0;
+  color: var(--ink-3);
+  font-size: 17px;
+  line-height: 1.5;
+  max-width: 56ch;
+}
+
+/* ------------------------------------------------------------- home */
+
+.home-hero {
+  position: relative;
+  color: #fff;
+  background: #000 url("/hero-1200.jpg") center 30% / cover no-repeat;
+  padding: 40px var(--c-pad) 120px;
+  overflow: hidden;
+}
+.home-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.55) 55%, rgba(0, 0, 0, 0.82));
+}
+.home-hero > * {
+  position: relative;
+}
+@media (min-width: 1101px) {
+  .home-hero {
+    background-image: url("/hero.jpg");
+    background-position: 100% 30%;
+    padding: 96px var(--c-pad) 168px;
+  }
+  .home-hero::before {
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.6) 45%, rgba(0, 0, 0, 0.05) 75%);
+  }
+}
+.home-hero-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.home-route {
+  margin: 0;
+  font-weight: 900;
+  font-stretch: 125%;
+  font-size: clamp(2.6rem, 12.5vw, 8rem);
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.home-route span {
+  color: var(--blue);
+  margin: 0 0.08em;
+}
+.home-hero h2 {
+  margin: 18px 0 0;
+  font-size: clamp(20px, 5vw, 28px);
+  line-height: 1.25;
+  font-weight: 700;
+  max-width: 24ch;
+}
+
+/* Tracking ticket that overlaps the bottom of the hero. */
+.home-ticket-wrap {
+  max-width: 1180px;
+  margin: -84px auto 0;
+  padding: 0 var(--c-pad);
+  position: relative;
+  z-index: 2;
+}
+@media (min-width: 1101px) {
+  .home-ticket-wrap {
+    margin-top: -112px;
+  }
+}
+.home-ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--c-radius);
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+}
+@media (min-width: 900px) {
+  .home-ticket {
+    grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr);
+    max-width: 980px;
+  }
+}
+.home-ticket-part {
+  padding: 20px;
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .home-ticket-part {
+    padding: 26px 28px;
+  }
+}
+.home-ticket-part h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 850;
+}
+.home-ticket-cut {
+  position: relative;
+  border-top: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent);
+  margin: 0 20px;
+}
+@media (min-width: 900px) {
+  .home-ticket-cut {
+    border-top: 0;
+    border-left: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent);
+    margin: 20px 0;
+  }
+}
+.home-track {
+  display: flex;
+  gap: 8px;
+}
+.home-track input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  border: 1.5px solid #cfd5dd;
+  border-radius: 14px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.home-track input:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 20%, transparent);
+}
+.home-track button {
+  height: 52px !important;
+  border-radius: 14px !important;
+  padding: 0 22px !important;
+  font-size: 16px !important;
+}
+
+.route-cards {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+}
+@media (min-width: 768px) {
+  .route-cards {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+}
+.route-card {
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--ink);
+  border-radius: var(--c-radius);
+  overflow: hidden;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--paper);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.route-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.1);
+}
+.route-card:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.route-card-band {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--ink);
+  color: #fff;
+  padding: 12px 16px;
+  font-weight: 900;
+  font-stretch: 125%;
+  letter-spacing: 0.06em;
+}
+.route-card-body {
+  padding: 18px 16px 20px;
+  display: grid;
+  gap: 4px;
+}
+.route-card-body strong {
+  font-size: 18px;
+}
+.route-card-body span {
+  color: var(--ink-3);
+}
+.route-card-price {
+  margin-top: 10px;
+  font-weight: 900;
+  font-size: 26px;
+  font-stretch: 112%;
+}
+.route-card-price small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink-3);
+  font-stretch: 100%;
+}
+
+/* How it works: a route line with stops. */
+.howto {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+  counter-reset: stop;
+}
+.howto li {
+  position: relative;
+  padding: 0 0 28px 44px;
+  counter-increment: stop;
+}
+.howto li::before {
+  content: counter(stop);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 14px;
+  z-index: 1;
+}
+.howto li::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 28px;
+  bottom: 0;
+  border-left: 2px dashed #c3c9d2;
+}
+.howto li:last-child::after {
+  display: none;
+}
+.howto li[data-new]::before {
+  background: var(--blue);
+}
+.howto strong {
+  display: block;
+  font-size: 18px;
+}
+.howto p {
+  margin: 4px 0 0;
+  color: var(--ink-3);
+  line-height: 1.5;
+}
+.howto em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--blue);
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+@media (min-width: 900px) {
+  .howto {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px;
+  }
+  .howto li {
+    padding: 48px 0 0;
+  }
+  .howto li::before {
+    top: 0;
+  }
+  .howto li::after {
+    left: 34px;
+    right: -24px;
+    top: 14px;
+    bottom: auto;
+    border-left: 0;
+    border-top: 2px dashed #c3c9d2;
+  }
+}
+
+/* Black promo band for the drop-off form. */
+.promo {
+  position: relative;
+  background: #000;
+  color: #fff;
+  border-radius: 24px;
+  padding: 32px 22px;
+  overflow: hidden;
+  display: grid;
+  gap: 28px;
+  align-items: center;
+}
+@media (min-width: 900px) {
+  .promo {
+    grid-template-columns: 1.2fr 1fr;
+    padding: 56px;
+  }
+}
+.promo h2 {
+  margin: 8px 0 0;
+  font-size: clamp(30px, 7vw, 48px);
+  line-height: 1;
+  font-weight: 900;
+  font-stretch: 112%;
+}
+.promo p {
+  color: #c9c9c9;
+  line-height: 1.5;
+  margin: 14px 0 22px;
+  max-width: 44ch;
+}
+.promo-stub {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 16px;
+  display: flex;
+  overflow: hidden;
+  max-width: 400px;
+  justify-self: center;
+  width: 100%;
+  transform: rotate(-2.5deg);
+}
+.promo-stub .stub-code {
+  font-size: 18px;
+}
+.promo-stub-body {
+  flex: 1;
+  padding: 18px;
+  border-left: 2px dashed #c3c9d2;
+  display: grid;
+  gap: 6px;
+}
+.promo-stub-body small {
+  color: var(--ink-3);
+  font-weight: 700;
+  font-size: 12px;
+}
+.promo-stub-body strong {
+  font-size: 18px;
+}
+
+/* Offices as tickets. */
+.offices {
+  display: grid;
+  gap: 16px;
+  margin-top: 28px;
+}
+@media (min-width: 768px) {
+  .offices {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+}
+.office .ticket-row a {
+  font-weight: 750;
+}
+
+/* Prices page */
+.price-cards {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .price-cards {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+}
+.price-cards .ticket table {
+  width: 100%;
+}
+.price-cards .ticket .mantine-Table-td,
+.price-cards .ticket .mantine-Table-th {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+/* Help */
+.faq .mantine-Accordion-item {
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.faq .mantine-Accordion-item[data-active] {
+  border-color: var(--ink);
+}
+.faq .mantine-Accordion-control {
+  padding: 6px 18px;
+}
+.faq .mantine-Accordion-label {
+  font-weight: 750;
+  font-size: 16px;
+}
+.calc-grid {
+  display: grid;
+  gap: 28px;
+}
+@media (min-width: 900px) {
+  .calc-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    align-items: center;
+  }
+}
+.office a {
+  text-decoration: none;
 }

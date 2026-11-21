@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Container, Group, Stack, Text, Title } from "@mantine/core";
+import { Alert, Anchor, Button, Group, Stack, Text, Title } from "@mantine/core";
 import { IconTruckDelivery, IconTicket } from "@tabler/icons-react";
 import { Link, redirect } from "react-router";
 import { MethodIcon, ProgressRail } from "~/components/shipping";
@@ -27,7 +27,7 @@ export default function TrackingPage({ loaderData }: Route.ComponentProps) {
 
   return (
     <PublicPage>
-      <Container size="md" py={{ base: 40, sm: 72 }}>
+      <div className="page" style={{ maxWidth: 900 }}>
         <Stack gap={32}>
           <div className="label">
             <div className="label-band">
@@ -94,7 +94,7 @@ export default function TrackingPage({ loaderData }: Route.ComponentProps) {
             Questions about this order? Call us with your reference number. <Anchor component={Link} to="/contact">Contact details</Anchor>
           </Text>
         </Stack>
-      </Container>
+      </div>
     </PublicPage>
   );
 }
