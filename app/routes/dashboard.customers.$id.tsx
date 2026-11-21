@@ -112,6 +112,7 @@ export default function CustomerDetail({ loaderData }: Route.ComponentProps) {
             defaultValue={customer.email}
             error={error?.email}
             description={customer.email ? undefined : "Add one so they get tracking and pickup emails."}
+            inputWrapperOrder={["label", "input", "description", "error"]}
             style={{ flex: 1, minWidth: 220 }}
           />
           <Button type="submit" variant="default" mt={25} loading={fetcher.state !== "idle"}>
