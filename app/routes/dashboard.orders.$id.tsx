@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Alert,
   Anchor,
   Button,
@@ -34,7 +35,7 @@ import { MethodIcon, PaidBadge, StatusBadge } from "~/components/shipping";
 import { requireStaff } from "~/lib/auth.server";
 import { getDb, requireId } from "~/lib/data/index.server";
 import { settings } from "~/lib/env.server";
-import { CITY, formatDate, referenceCode } from "~/lib/format";
+import { CITY, formatDate, isEmail, isPhone, referenceCode } from "~/lib/format";
 import { sendEmail } from "~/lib/mail/send.server";
 import { orderConfirmation } from "~/lib/mail/templates";
 import { volumetricWeight } from "~/lib/pricing";
@@ -81,6 +82,20 @@ export async function action({ request, params }: Route.ActionArgs) {
       });
       return { saved: true };
     }
+    case "receiver": {
+      const text = (key: string, max: number) => String(form.get(key) ?? "").trim().slice(0, max);
+      const name = text("name", 120);
+      const rawPhone = text("phone", 30);
+      const phone = rawPhone.startsWith("+") ? `+${rawPhone.replace(/\D/g, "")}` : rawPhone;
+      const email = text("email", 200).toLowerCase();
+      const receiverError: Record<string, string> = {};
+      if (name.length < 2) receiverError.name = "Enter the receiver's name.";
+      if (!isPhone(phone)) receiverError.phone = "Use the full number with country code, e.g. +2348031234567.";
+      if (email && !isEmail(email)) receiverError.email = "That email doesn't look right.";
+      if (Object.keys(receiverError).length) return { receiverError };
+      await db.updateReceiver(id, { name, phone, email });
+      return { receiverSaved: true };
+    }
     case "resend": {
       const { order } = found;
       const to = [order.sender?.email ?? "", order.receiver?.email ?? ""].filter(Boolean);
@@ -100,6 +115,9 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
   const shipment = order.shipment;
   const fetcher = useFetcher<typeof action>();
   const [editing, edit] = useDisclosure(false);
+  const [editingReceiver, editReceiver] = useDisclosure(false);
+  const receiverFetcher = useFetcher<typeof action>();
+  const receiverError = receiverFetcher.data && "receiverError" in receiverFetcher.data ? receiverFetcher.data.receiverError : undefined;
   const [params, setParams] = useSearchParams();
   const trackUrl = `${appUrl}/tracking/${order.id}`;
 
@@ -125,6 +143,14 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
     if ("error" in data && data.error) notifications.show({ color: "red", message: data.error });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetcher.data, fetcher.state]);
+
+  useEffect(() => {
+    const data = receiverFetcher.data;
+    if (receiverFetcher.state !== "idle" || !data || !("receiverSaved" in data)) return;
+    editReceiver.close();
+    notifications.show({ color: "teal", message: "Receiver updated" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [receiverFetcher.data, receiverFetcher.state]);
 
   const optimistic = (intent: string, value: boolean) =>
     fetcher.formData?.get("intent") === intent ? fetcher.formData.get("value") === "true" : value;
@@ -210,7 +236,13 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
         </Group>
         <div className="label-grid">
           <Party title="Sender" name={order.sender?.name} phone={order.sender?.phone} email={order.sender?.email} href={order.sender ? `/dashboard/customers/${order.sender.id}` : undefined} />
-          <Party title="Receiver" name={order.receiver?.name} phone={order.receiver?.phone} email={order.receiver?.email} />
+          <Party
+            title="Receiver"
+            name={order.receiver?.name}
+            phone={order.receiver?.phone}
+            email={order.receiver?.email}
+            onEdit={editReceiver.open}
+          />
           <div>
             <Text fz="xs" className="muted" fw={600}>
               Amount
@@ -311,6 +343,45 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
         </div>
       )}
 
+      <Modal opened={editingReceiver} onClose={editReceiver.close} title="Edit receiver" centered>
+        <receiverFetcher.Form method="post" key={editingReceiver ? "open" : "closed"}>
+          <input type="hidden" name="intent" value="receiver" />
+          <Stack gap="md">
+            <TextInput name="name" label="Name" defaultValue={order.receiver?.name} error={receiverError?.name} required />
+            <TextInput
+              name="phone"
+              label="Phone"
+              type="tel"
+              className="num"
+              defaultValue={order.receiver?.phone}
+              placeholder="+2348031234567"
+              error={receiverError?.phone}
+              required
+            />
+            <TextInput
+              name="email"
+              label="Email"
+              type="email"
+              defaultValue={order.receiver?.email}
+              description="Optional. They get tracking and pickup emails."
+              inputWrapperOrder={["label", "input", "description", "error"]}
+              error={receiverError?.email}
+            />
+            <Text fz="xs" className="muted">
+              Only changes this order. The pickup pass and labels use the new details.
+            </Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={editReceiver.close}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={receiverFetcher.state !== "idle"}>
+                Save receiver
+              </Button>
+            </Group>
+          </Stack>
+        </receiverFetcher.Form>
+      </Modal>
+
       <Modal opened={editing} onClose={edit.close} title={`Edit order ${referenceCode(order.id)}`} centered>
         <fetcher.Form method="post">
           <input type="hidden" name="intent" value="edit" />
@@ -336,12 +407,33 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
   );
 }
 
-function Party({ title, name, phone, email, href }: { title: string; name?: string; phone?: string; email?: string; href?: string }) {
+function Party({
+  title,
+  name,
+  phone,
+  email,
+  href,
+  onEdit,
+}: {
+  title: string;
+  name?: string;
+  phone?: string;
+  email?: string;
+  href?: string;
+  onEdit?: () => void;
+}) {
   return (
     <div>
-      <Text fz="xs" className="muted" fw={600}>
-        {title}
-      </Text>
+      <Group gap={4} wrap="nowrap">
+        <Text fz="xs" className="muted" fw={600}>
+          {title}
+        </Text>
+        {onEdit && (
+          <ActionIcon variant="subtle" color="gray" size="sm" onClick={onEdit} aria-label={`Edit ${title.toLowerCase()}`} title={`Edit ${title.toLowerCase()}`}>
+            <IconEdit size={14} />
+          </ActionIcon>
+        )}
+      </Group>
       {href ? (
         <Anchor component={Link} to={href} fw={800} fz="lg">
           {name || "—"}

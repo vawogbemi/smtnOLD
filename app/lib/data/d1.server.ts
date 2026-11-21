@@ -349,6 +349,30 @@ export function d1Store(db: D1Database): DataStore {
         .run();
     },
 
+    async updateReceiver(orderId, patch) {
+      const order = await first<{ receiver_id: number | null }>(
+        "SELECT receiver_id FROM orders WHERE id = ?",
+        orderId,
+      );
+      if (!order) return;
+      if (order.receiver_id !== null) {
+        await db
+          .prepare("UPDATE receivers SET name = ?, phone = ?, email = ? WHERE id = ?")
+          .bind(patch.name, patch.phone, patch.email, order.receiver_id)
+          .run();
+        return;
+      }
+      const created = await first<{ id: number }>(
+        "INSERT INTO receivers (name, phone, email) VALUES (?, ?, ?) RETURNING id",
+        patch.name,
+        patch.phone,
+        patch.email,
+      );
+      if (created) {
+        await db.prepare("UPDATE orders SET receiver_id = ? WHERE id = ?").bind(created.id, orderId).run();
+      }
+    },
+
     async setPaid(id, paid) {
       await db.prepare("UPDATE orders SET paid = ? WHERE id = ?").bind(paid ? 1 : 0, id).run();
     },

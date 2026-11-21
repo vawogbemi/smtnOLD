@@ -34,6 +34,8 @@ export interface DataStore {
   boxesForShipment(id: number): Promise<Box[]>;
   createOrder(input: NewOrderInput): Promise<Order>;
   updateOrder(id: number, patch: OrderPatch): Promise<void>;
+  /** Each order has its own receiver record, so this only changes this order. */
+  updateReceiver(orderId: number, patch: { name: string; phone: string; email: string }): Promise<void>;
   setPaid(id: number, paid: boolean): Promise<void>;
   setReceived(id: number, received: boolean): Promise<void>;
   deleteOrder(id: number): Promise<void>;
