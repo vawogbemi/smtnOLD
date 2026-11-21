@@ -1,12 +1,12 @@
-import { Alert, Anchor, Button, Container, Group, Stack, Text } from "@mantine/core";
+import { Anchor, Button, Group, Stack, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconArrowLeft, IconMapPin } from "@tabler/icons-react";
 import QRCode from "qrcode";
 import { Link, redirect, useFetcher, useSearchParams } from "react-router";
-import { OFFICES } from "~/components/site";
+import { HOURS, OFFICES } from "~/components/site";
 import { requireCustomer } from "~/lib/customer-auth.server";
 import { settings } from "~/lib/env.server";
-import { CITY, METHOD, formatDate, referenceCode } from "~/lib/format";
+import { CITY, formatDate, referenceCode } from "~/lib/format";
 import type { Route } from "./+types/_customer.account.dropoffs.$code";
 
 export const meta: Route.MetaFunction = ({ data }) => [
@@ -41,6 +41,10 @@ export default function DropoffPass({ loaderData }: Route.ComponentProps) {
   const fetcher = useFetcher();
   const office = OFFICES.find((o) => o.city === CITY[dropoff.from].name);
   const done = dropoff.status === "done";
+  const packages =
+    dropoff.method === "air"
+      ? `${dropoff.boxes} box${dropoff.boxes === 1 ? "" : "es"}`
+      : [dropoff.small && `${dropoff.small} small`, dropoff.large && `${dropoff.large} large`].filter(Boolean).join(" + ") + " barrel" + (dropoff.small + dropoff.large === 1 ? "" : "s");
 
   const cancel = () =>
     modals.openConfirmModal({
@@ -52,107 +56,102 @@ export default function DropoffPass({ loaderData }: Route.ComponentProps) {
     });
 
   return (
-    <Container size="xs" py={{ base: 24, sm: 48 }}>
-      <Stack gap="lg">
-        <Anchor component={Link} to="/account" fz="sm">
-          <Group gap={4} component="span">
-            <IconArrowLeft size={14} /> My orders
-          </Group>
-        </Anchor>
+    <div className="cust-narrow" style={{ maxWidth: 460 }}>
+      <Anchor component={Link} to="/account" fz="sm" fw={600}>
+        <IconArrowLeft size={14} style={{ verticalAlign: -2 }} /> My orders
+      </Anchor>
 
-        {params.get("new") && !done && (
-          <Alert color="blue" variant="light" title="You're all set">
-            Bring your {dropoff.method === "air" ? "boxes" : "barrels"} to our {office?.name ?? "office"} and show this code at the counter.
-          </Alert>
-        )}
+      {params.get("new") && !done && (
+        <div style={{ margin: "16px 0 0" }}>
+          <h1 className="cust-h1">You're all set.</h1>
+          <p className="cust-lead">Bring your {dropoff.method === "air" ? "boxes" : "barrels"} in and show this at the counter.</p>
+        </div>
+      )}
 
+      <div className="ticket" style={{ marginTop: 20 }}>
+        <div className="ticket-band">
+          <span>{done ? "Dropped off" : "Drop-off code"}</span>
+          <b>
+            {CITY[dropoff.from].code} → {CITY[dropoff.to].code}
+          </b>
+        </div>
         {done ? (
-          <div className="pass">
-            <div className="pass-band">
-              <span>Dropped off</span>
-              <span>{CITY[dropoff.from].code} → {CITY[dropoff.to].code}</span>
-            </div>
-            <Stack p={24} gap="sm" align="center" ta="center">
-              <Text className="muted">Your reference number</Text>
-              <div className="pass-code num">{dropoff.orderId ? referenceCode(dropoff.orderId) : "—"}</div>
-              {dropoff.orderId && (
-                <Button component={Link} to={`/tracking/${dropoff.orderId}`} mt="sm">
-                  Track this order
-                </Button>
-              )}
-            </Stack>
-          </div>
+          <Stack p={24} gap={10} align="center">
+            <Text className="muted" fw={600}>
+              Your reference number
+            </Text>
+            <div className="ticket-code num">{dropoff.orderId ? referenceCode(dropoff.orderId) : "—"}</div>
+            {dropoff.orderId && (
+              <Button component={Link} to={`/tracking/${dropoff.orderId}`} size="md" mt={6}>
+                Track this order
+              </Button>
+            )}
+          </Stack>
         ) : (
-          <div className="pass">
-            <div className="pass-band">
-              <span>Drop-off code</span>
-              <span>{CITY[dropoff.from].code} → {CITY[dropoff.to].code}</span>
-            </div>
-            <Stack p={24} gap="md" align="center">
-              <div className="pass-code num">{dropoff.code}</div>
-              <div style={{ width: "min(240px, 70vw)", aspectRatio: "1" }} dangerouslySetInnerHTML={{ __html: qr }} aria-label={`QR code for drop-off ${dropoff.code}`} role="img" />
-              <Text fz="sm" className="muted" ta="center">
-                Show this at the counter. Staff scan it, weigh your {dropoff.method === "air" ? "boxes" : "barrels"} and give you your reference number.
-              </Text>
-            </Stack>
-          </div>
-        )}
-
-        <div className="surface" style={{ padding: 20 }}>
-          <Stack gap={10}>
-            <Row label="Sending" value={`${METHOD[dropoff.method]}, ${CITY[dropoff.from].name} → ${CITY[dropoff.to].name}`} />
-            <Row
-              label={dropoff.method === "air" ? "Boxes" : "Barrels"}
-              value={
-                dropoff.method === "air"
-                  ? String(dropoff.boxes)
-                  : [dropoff.small && `${dropoff.small} small`, dropoff.large && `${dropoff.large} large`].filter(Boolean).join(", ")
-              }
-            />
-            <Row label="What's inside" value={dropoff.description} />
-            <Row label="From" value={`${dropoff.sender.name} · ${dropoff.sender.phone}`} />
-            <Row label="To" value={`${dropoff.receiver.name} · ${dropoff.receiver.phone}`} />
-            {dropoff.notes && <Row label="Notes" value={dropoff.notes} />}
-            <Text fz="xs" className="muted">
-              Filled in {formatDate(dropoff.createdAt, true)}
+          <Stack p="20px 16px 24px" gap={14} align="center">
+            <div className="ticket-qr" dangerouslySetInnerHTML={{ __html: qr }} role="img" aria-label={`QR code for drop-off ${dropoff.code}`} />
+            <div className="ticket-code num">{dropoff.code}</div>
+            <Text fz="sm" className="muted" ta="center" maw={300}>
+              Turn your screen brightness up so it scans first time.
             </Text>
           </Stack>
+        )}
+        <div className="ticket-tear" />
+        <div className="ticket-row">
+          <div>
+            <small>Sending</small>
+            {packages} · {dropoff.description}
+          </div>
         </div>
-
-        {office && !done && (
-          <Group gap={8} wrap="nowrap" align="flex-start">
-            <IconMapPin size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            <Text fz="sm">
-              <strong>{office.name}</strong>, {office.address}.{" "}
-              <Anchor href={`tel:${office.tel}`}>{office.phone}</Anchor>
-            </Text>
-          </Group>
+        <div className="ticket-row">
+          <div>
+            <small>From</small>
+            {dropoff.sender.name} · {dropoff.sender.phone}
+          </div>
+        </div>
+        <div className="ticket-row">
+          <div>
+            <small>To</small>
+            {dropoff.receiver.name} · {dropoff.receiver.phone}
+          </div>
+        </div>
+        {dropoff.notes && (
+          <div className="ticket-row">
+            <div>
+              <small>Notes</small>
+              {dropoff.notes}
+            </div>
+          </div>
         )}
+      </div>
 
-        {!done && (
-          <Group justify="space-between">
-            <Button component={Link} to="/form" variant="default">
-              Fill in another
-            </Button>
-            <Button variant="subtle" color="red" onClick={cancel} loading={fetcher.state !== "idle"}>
-              Cancel drop-off
-            </Button>
+      {office && !done && (
+        <a className="order-card" href={`https://maps.google.com/?q=${encodeURIComponent(office.address)}`} target="_blank" rel="noreferrer" style={{ marginTop: 14 }}>
+          <Group gap={12} wrap="nowrap" align="flex-start">
+            <IconMapPin size={20} style={{ flexShrink: 0, marginTop: 2, color: "var(--blue)" }} />
+            <div>
+              <Text fw={750}>{office.name}</Text>
+              <Text fz="sm" className="muted">
+                {office.address}
+              </Text>
+              <Text fz="sm" className="muted">
+                {HOURS}
+              </Text>
+            </div>
           </Group>
-        )}
-      </Stack>
-    </Container>
-  );
-}
+        </a>
+      )}
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <Group justify="space-between" align="flex-start" wrap="nowrap" gap="md">
-      <Text fz="sm" className="muted" style={{ flexShrink: 0 }}>
-        {label}
-      </Text>
-      <Text fz="sm" fw={600} ta="right">
-        {value}
-      </Text>
-    </Group>
+      {!done && (
+        <Group justify="space-between" mt="lg">
+          <Text fz="xs" className="muted">
+            Filled in {formatDate(dropoff.createdAt, true)}
+          </Text>
+          <Button variant="subtle" color="red" size="compact-sm" onClick={cancel} loading={fetcher.state !== "idle"}>
+            Cancel drop-off
+          </Button>
+        </Group>
+      )}
+    </div>
   );
 }

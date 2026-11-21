@@ -1,4 +1,4 @@
-import { Anchor, Container, Stack, Text, Title } from "@mantine/core";
+import { Anchor, Text } from "@mantine/core";
 import { Link } from "react-router";
 import { QuoteCalculator } from "~/components/QuoteCalculator";
 import { requireCustomer } from "~/lib/customer-auth.server";
@@ -13,21 +13,17 @@ export async function loader(args: Route.LoaderArgs) {
 
 export default function Estimate() {
   return (
-    <Container size="sm" py={{ base: 28, sm: 56 }}>
-      <Stack gap="lg">
-        <div>
-          <Title order={1} fz={{ base: 30, sm: 40 }}>
-            Price estimate
-          </Title>
-          <Text className="muted" mt={4}>
-            Air boxes are charged by actual or size weight, whichever is higher. We confirm the final price when we weigh at the counter.
-          </Text>
-        </div>
+    <div className="cust-narrow">
+      <h1 className="cust-h1">Prices</h1>
+      <p className="cust-lead">
+        Air boxes are charged by actual weight or size weight, whichever is higher. We confirm the price when we weigh at the counter.
+      </p>
+      <div style={{ marginTop: 24 }}>
         <QuoteCalculator />
-        <Text fz="sm" className="muted">
-          Full price list on the <Anchor component={Link} to="/pricing">prices page</Anchor>.
-        </Text>
-      </Stack>
-    </Container>
+      </div>
+      <Text fz="sm" className="muted" mt="md">
+        Full price list on the <Anchor component={Link} to="/pricing">prices page</Anchor>.
+      </Text>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
-import { Anchor, Badge, Button, Container, Group, Stack, Text, Title } from "@mantine/core";
+import { Anchor, Button, Group, Text } from "@mantine/core";
 import { IconChevronRight, IconClipboardList } from "@tabler/icons-react";
 import { Link } from "react-router";
-import { MethodIcon, PaidBadge } from "~/components/shipping";
+import { MethodIcon } from "~/components/shipping";
 import { requireCustomer } from "~/lib/customer-auth.server";
 import { getDb } from "~/lib/data/index.server";
 import { CITY, STATUSES, firstName, formatDate, referenceCode } from "~/lib/format";
@@ -37,100 +37,109 @@ export async function loader(args: Route.LoaderArgs) {
 
 export default function MyOrders({ loaderData }: Route.ComponentProps) {
   const { name, linked, waiting, orders } = loaderData;
+  const active = orders.filter((o) => !o.received);
+  const past = orders.filter((o) => o.received);
+
   return (
-    <Container size="md" py={{ base: 28, sm: 56 }}>
-      <Stack gap={36}>
-        <Group justify="space-between" align="flex-end" gap="md">
-          <div>
-            <Title order={1} fz={{ base: 30, sm: 40 }}>
-              {name ? `Hi ${name}` : "Your orders"}
-            </Title>
-            <Text className="muted" mt={4}>
-              Everything you've sent with SMTN, and drop-offs you've filled in.
-            </Text>
-          </div>
-          <Button component={Link} to="/form" size="md" leftSection={<IconClipboardList size={18} />}>
-            New drop-off form
-          </Button>
-        </Group>
+    <div className="cust-narrow">
+      <section className="tag">
+        <div className="tag-kicker">YYZ ⇄ LOS</div>
+        <h1>{name ? `Hi ${name}.` : "Welcome."}</h1>
+        <p>Fill in your drop-off form before you leave home. At the counter we just scan your code.</p>
+        <Button component={Link} to="/form" size="lg" fullWidth className="tag-cta" leftSection={<IconClipboardList size={20} />}>
+          Start a drop-off form
+        </Button>
+      </section>
 
-        {waiting.length > 0 && (
-          <section>
-            <Title order={2} fz={20} mb="sm">
-              Ready to drop off
-            </Title>
-            <div className="surface" style={{ overflow: "hidden" }}>
-              {waiting.map((d) => (
-                <Link key={d.code} to={`/account/dropoffs/${d.code}`} className="list-item">
-                  <Group justify="space-between" wrap="nowrap">
-                    <div style={{ minWidth: 0 }}>
-                      <Group gap={8}>
-                        <Text fw={900} className="wide num">
-                          {d.code}
-                        </Text>
-                        <Badge color="blue" variant="light">
-                          Show at the counter
-                        </Badge>
-                      </Group>
-                      <Text fz="sm" className="muted" truncate>
-                        To {d.receiver.name} in {CITY[d.to].name} · {d.description}
-                      </Text>
-                    </div>
-                    <IconChevronRight size={18} />
-                  </Group>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <section>
-          <Title order={2} fz={20} mb="sm">
-            Orders
-          </Title>
-          {orders.length === 0 ? (
-            <div className="surface" style={{ padding: 24 }}>
-              <Text fw={700}>{linked ? "No orders yet." : "Your orders will show up here."}</Text>
-              <Text className="muted" fz="sm" mt={4}>
-                {linked
-                  ? "Fill in a drop-off form and bring your boxes to the office."
-                  : "After your first drop-off with this account, we link your order history. Have a reference number? "}
-                {!linked && (
-                  <Anchor component={Link} to="/tracking">
-                    Track it here
-                  </Anchor>
-                )}
-              </Text>
-            </div>
-          ) : (
-            <div className="surface" style={{ overflow: "hidden" }}>
-              {orders.map((o) => (
-                <Link key={o.id} to={`/tracking/${o.id}`} className="list-item">
-                  <Group justify="space-between" wrap="nowrap" gap="sm">
-                    <div style={{ minWidth: 0 }}>
-                      <Group gap={8} wrap="nowrap">
-                        {o.method && <MethodIcon method={o.method} size={16} />}
-                        <Text fw={900} className="wide num">
-                          {referenceCode(o.id)}
-                        </Text>
-                        <Badge color={o.received ? "green" : "blue"} variant="light">
-                          {o.received ? "Picked up" : STATUSES[o.status].label}
-                        </Badge>
-                        {!o.paid && <PaidBadge paid={false} />}
-                      </Group>
-                      <Text fz="sm" className="muted" truncate>
-                        {o.receiver ? `To ${o.receiver}` : ""}
-                        {o.to ? ` in ${CITY[o.to].name}` : ""} · {o.packages} package{o.packages === 1 ? "" : "s"} · {formatDate(o.createdAt)}
-                      </Text>
-                    </div>
-                    <IconChevronRight size={18} />
-                  </Group>
-                </Link>
-              ))}
-            </div>
-          )}
+      {waiting.length > 0 && (
+        <section className="cust-section">
+          <h2 className="cust-h2">Ready to drop off</h2>
+          {waiting.map((d) => (
+            <Link key={d.code} to={`/account/dropoffs/${d.code}`} className="stub">
+              <div className="stub-code" aria-label={`Code ${d.code}`}>
+                {d.code}
+              </div>
+              <div className="stub-body">
+                <strong>To {d.receiver.name}</strong>
+                <span>
+                  {CITY[d.from].code} → {CITY[d.to].code} ·{" "}
+                  {d.method === "air" ? `${d.boxes} box${d.boxes === 1 ? "" : "es"}` : `${d.small + d.large} barrel${d.small + d.large === 1 ? "" : "s"}`} · {d.description}
+                </span>
+                <Text fz="sm" fw={700} c="blue" mt={4}>
+                  Show this at the counter
+                </Text>
+              </div>
+              <div className="stub-go">
+                <IconChevronRight size={20} />
+              </div>
+            </Link>
+          ))}
         </section>
-      </Stack>
-    </Container>
+      )}
+
+      <section className="cust-section">
+        <h2 className="cust-h2">{active.length ? "On the way" : "Orders"}</h2>
+        {orders.length === 0 ? (
+          <div className="empty-card">
+            <strong>{linked ? "No orders yet" : "Your orders will show up here"}</strong>
+            <p>
+              {linked
+                ? "Fill in a drop-off form and bring your boxes to the office."
+                : "We link your order history after your first drop-off with this account. "}
+              {!linked && (
+                <Anchor component={Link} to="/tracking">
+                  Have a reference number? Track it.
+                </Anchor>
+              )}
+            </p>
+          </div>
+        ) : (
+          <>
+            {active.map((o) => (
+              <OrderCard key={o.id} order={o} />
+            ))}
+            {active.length === 0 && <Text className="muted">Nothing on the way right now.</Text>}
+          </>
+        )}
+      </section>
+
+      {past.length > 0 && (
+        <section className="cust-section">
+          <h2 className="cust-h2">Picked up</h2>
+          {past.map((o) => (
+            <OrderCard key={o.id} order={o} />
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
+
+type OrderRow = Route.ComponentProps["loaderData"]["orders"][number];
+
+function OrderCard({ order: o }: { order: OrderRow }) {
+  const label = o.received ? "Picked up" : STATUSES[o.status].label;
+  return (
+    <Link to={`/tracking/${o.id}`} className="order-card">
+      <div className="order-top">
+        <Group gap={8} wrap="nowrap">
+          {o.method && <MethodIcon method={o.method} size={18} />}
+          <span className="order-ref num">{referenceCode(o.id)}</span>
+          {!o.paid && !o.received && <span className="order-due">Balance due</span>}
+        </Group>
+        <span className="order-status" data-done={o.received || undefined}>
+          {label}
+        </span>
+      </div>
+      <div className="order-meta">
+        {o.receiver ? `To ${o.receiver}` : "Order"}
+        {o.to ? ` in ${CITY[o.to].name}` : ""} · {o.packages} package{o.packages === 1 ? "" : "s"} · {formatDate(o.createdAt)}
+      </div>
+      <div className="order-steps" data-done={o.received || undefined} aria-hidden>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <i key={i} data-on={i <= o.status || undefined} />
+        ))}
+      </div>
+    </Link>
   );
 }

@@ -1,6 +1,8 @@
-import { ActionIcon, Button, Container, Group, Stack, Text, TextInput, Title } from "@mantine/core";
-import { IconTrash } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import { ActionIcon, Button, Drawer, Stack, Text, TextInput } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+import { modals } from "@mantine/modals";
+import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { PhoneField } from "~/components/shipping";
 import { requireCustomer } from "~/lib/customer-auth.server";
@@ -38,77 +40,83 @@ export default function Receivers({ loaderData }: Route.ComponentProps) {
   const fetcher = useFetcher<typeof action>();
   const errors = fetcher.data && "errors" in fetcher.data ? fetcher.data.errors : undefined;
   const [phone, setPhone] = useState("");
-  const [formKey, setFormKey] = useState(0);
-  const form = useRef<HTMLFormElement>(null);
+  const [adding, add] = useDisclosure(false);
+  const saving = fetcher.state !== "idle" && fetcher.formData?.get("intent") !== "delete";
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data && "saved" in fetcher.data) {
       setPhone("");
-      setFormKey((k) => k + 1);
+      add.close();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetcher.state, fetcher.data]);
 
   return (
-    <Container size="sm" py={{ base: 28, sm: 56 }}>
-      <Stack gap="xl">
-        <div>
-          <Title order={1} fz={{ base: 30, sm: 40 }}>
-            Receivers
-          </Title>
-          <Text className="muted" mt={4}>
-            People you send to. Pick them on the drop-off form instead of typing their details again.
-          </Text>
-        </div>
+    <div className="cust-narrow">
+      <h1 className="cust-h1">Receivers</h1>
+      <p className="cust-lead">People you send to. Pick them on the drop-off form instead of typing everything again.</p>
 
-        <div className="surface" style={{ overflow: "hidden" }}>
-          {receivers.length === 0 ? (
-            <Text p="lg" className="muted">
-              No one saved yet. Receivers you send to are saved automatically, or add one below.
-            </Text>
-          ) : (
-            receivers.map((r) => (
-              <Group key={r.id} justify="space-between" wrap="nowrap" className="list-item" style={{ cursor: "default" }}>
-                <div style={{ minWidth: 0 }}>
-                  <Text fw={700} truncate>
-                    {r.name}
-                  </Text>
-                  <Text fz="sm" className="muted num" truncate>
-                    {r.phone}
-                    {r.email ? ` · ${r.email}` : ""}
-                  </Text>
-                </div>
-                <ActionIcon
-                  variant="subtle"
-                  color="gray"
-                  aria-label={`Remove ${r.name}`}
-                  onClick={() => fetcher.submit({ intent: "delete", id: String(r.id) }, { method: "post" })}
-                >
-                  <IconTrash size={18} />
-                </ActionIcon>
-              </Group>
-            ))
-          )}
-        </div>
+      <section className="cust-section" style={{ marginTop: 24 }}>
+        {receivers.length === 0 ? (
+          <div className="empty-card">
+            <strong>No one saved yet</strong>
+            <p>Everyone you send to is saved here automatically. You can also add someone now.</p>
+          </div>
+        ) : (
+          receivers.map((r) => (
+            <div key={r.id} className="person">
+              <span className="person-initials" aria-hidden>
+                {r.name
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((p) => p[0]?.toUpperCase())
+                  .join("")}
+              </span>
+              <div className="person-text">
+                <strong>{r.name}</strong>
+                <span className="num">
+                  {r.phone}
+                  {r.email ? ` · ${r.email}` : ""}
+                </span>
+              </div>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="lg"
+                aria-label={`Remove ${r.name}`}
+                onClick={() =>
+                  modals.openConfirmModal({
+                    title: `Remove ${r.name}?`,
+                    children: <Text fz="sm">They won't show up on your drop-off form any more.</Text>,
+                    labels: { confirm: "Remove", cancel: "Keep" },
+                    confirmProps: { color: "red" },
+                    onConfirm: () => fetcher.submit({ intent: "delete", id: String(r.id) }, { method: "post" }),
+                  })
+                }
+              >
+                <IconTrash size={18} />
+              </ActionIcon>
+            </div>
+          ))
+        )}
+        <Button mt="lg" size="md" variant="light" leftSection={<IconPlus size={18} />} onClick={add.open}>
+          Add a receiver
+        </Button>
+      </section>
 
-        <section>
-          <Title order={2} fz={20} mb="sm">
-            Add a receiver
-          </Title>
-          <fetcher.Form method="post" ref={form} key={formKey}>
-            <input type="hidden" name="phone" value={phone} />
-            <Stack gap="md">
-              <TextInput name="name" label="Full name" required error={errors?.name} />
-              <PhoneField label="Phone" required value={phone} defaultCountry="+234" onChange={setPhone} error={errors?.phone} />
-              <TextInput name="email" label="Email (optional)" type="email" error={errors?.email} />
-              <Group>
-                <Button type="submit" loading={fetcher.state !== "idle" && fetcher.formData?.get("intent") !== "delete"}>
-                  Save receiver
-                </Button>
-              </Group>
-            </Stack>
-          </fetcher.Form>
-        </section>
-      </Stack>
-    </Container>
+      <Drawer opened={adding} onClose={add.close} position="bottom" title="Add a receiver" radius="18px 18px 0 0" styles={{ content: { height: "auto", maxHeight: "92dvh", flex: "none" }, title: { fontWeight: 800, fontSize: 18 } }}>
+        <fetcher.Form method="post">
+          <input type="hidden" name="phone" value={phone} />
+          <Stack gap="md" pb="md" className="cust-form">
+            <TextInput name="name" label="Full name" description="As on their ID" inputWrapperOrder={["label", "input", "description", "error"]} error={errors?.name} data-autofocus />
+            <PhoneField label="Phone" value={phone} defaultCountry="+234" onChange={setPhone} error={errors?.phone} />
+            <TextInput name="email" label="Email (optional)" type="email" inputMode="email" error={errors?.email} />
+            <Button type="submit" size="lg" loading={saving}>
+              Save receiver
+            </Button>
+          </Stack>
+        </fetcher.Form>
+      </Drawer>
+    </div>
   );
 }
