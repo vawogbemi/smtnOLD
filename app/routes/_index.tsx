@@ -1,292 +1,174 @@
-/* eslint-disable import/no-unresolved */
-import {
-  Button,
-  Card,
-  Divider,
-  Flex,
-  Group,
-  Image,
-  Stack,
-  Tabs,
-  Text,
-  Title,
-} from "@mantine/core";
-import { useForm } from "@mantine/form";
-import type { ActionFunctionArgs, MetaFunction } from "@remix-run/node";
-import { json, redirect, useActionData, useSubmit } from "@remix-run/react";
-import { useState } from "react";
-import { InputWithButton } from "./tracking";
-import wave from "/wave.svg";
-import naira from "/naira.jpg";
-import tracking from "/tracking.jpg";
-import ghanabag from "/ghanabag.jpg";
-import confused from "/confused.jpg";
-import retha from "/rethaferguson.jpg";
-import ghana from "/ghana.jpg";
-import Contact from "./contact";
-import { IconArrowRight } from "@tabler/icons-react";
-import { QuoteCalculator } from "~/components/QuoteCalculator/QuoteCalculator";
-import {
-  CalculatePriceAir,
-  CalculatePriceOcean,
-} from "~/components/QuoteCalculator/CalculatePrice";
+import { Anchor, Box, Button, Container, Group, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { Form, Link } from "react-router";
+import { QuoteCalculator } from "~/components/QuoteCalculator";
+import { HOURS, OFFICES, PublicPage } from "~/components/site";
+import { formatMoney } from "~/lib/pricing";
+import type { Route } from "./+types/_index";
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: "Smtn International" },
-    {
-      name: "Smtn International",
-      content: "Logistics services that connect the world together",
-    },
-  ];
-};
+export const meta: Route.MetaFunction = () => [
+  { title: "SMTN Cargo — Toronto ⇄ Lagos shipping" },
+  {
+    name: "description",
+    content:
+      "Air cargo and ocean barrels between Toronto and Lagos since 2010. Track your order, check prices and find our offices.",
+  },
+];
 
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const formData = await request.formData();
+const STEPS = [
+  {
+    title: "Drop off",
+    body: "Bring your boxes or barrels to our Mississauga or Lagos office. We weigh, measure and label every piece.",
+  },
+  {
+    title: "Get your reference",
+    body: "We email you a reference number. It's your tracking number and your pickup ticket.",
+  },
+  {
+    title: "Follow it",
+    body: "Check where it is anytime. We email you again the moment it's ready for pickup.",
+  },
+  {
+    title: "Pick up",
+    body: "Show your pickup pass at the destination office, or ask us to deliver it.",
+  },
+];
 
-  if (formData.get("action") === "tracking") {
-    return redirect(`tracking/${formData.get("reference") as string}`);
-  }
-
-  if (formData.get("action") == "quote") {
-    const from = formData.get("from") as string;
-    const to = formData.get("to") as string;
-    const method = formData.get("method") as string;
-
-    if (method == "air") {
-      const measured_weight = parseInt(formData.get("weight") as string);
-      const length = parseInt(formData.get("length") as string);
-      const width = parseInt(formData.get("width") as string);
-      const height = parseInt(formData.get("height") as string);
-
-      const volume = Math.ceil((length * width * height) / 366);
-
-      const weight = Math.max(measured_weight, volume);
-
-      console.log(CalculatePriceAir(from, to, weight));
-
-      return json(CalculatePriceAir(from, to, weight));
-    }
-
-    if (method == "ocean") {
-      const small = parseInt(formData.get("small") as string);
-      const large = parseInt(formData.get("large") as string);
-      console.log(from, to, small, large);
-      console.log(CalculatePriceOcean(from, to, small, large));
-
-      return json(CalculatePriceOcean(from, to, small, large));
-    }
-  }
-
-  return null;
-};
-
-export default function Index() {
-  const [activeTab, setActiveTab] = useState<string | null>("first");
-
-  const actionData = useActionData<typeof action>();
-
-  const form1 = useForm({
-    initialValues: {
-      reference: "",
-    },
-  });
-
-  const submit = useSubmit();
-
+export default function Home() {
   return (
-    <Stack>
-      <Tabs defaultValue="first" value={activeTab} onChange={setActiveTab}>
-        <Tabs.List>
-          <Tabs.Tab
-            value="first"
-            c={activeTab == "first" ? "white" : "gray.8"}
-            bg={activeTab == "first" ? "blue.5" : "gray.0"}
-            color="blue.5"
-          >
-            <Title order={1}>Track</Title>
-          </Tabs.Tab>
-          <Tabs.Tab
-            value="second"
-            c={activeTab == "second" ? "white" : "gray.8"}
-            bg={activeTab == "second" ? "blue.5" : "gray.0"}
-            color="blue.5"
-          >
-            <Title order={1}>Quote</Title>
-          </Tabs.Tab>
-        </Tabs.List>
-        <Stack
-          bg={"blue.5"}
-          w={"100%"}
-          h={{ xs: 1000, sm: 800, md: 600 }}
-          py={25}
-        >
-          <Tabs.Panel value="first">
-            <form
-              onSubmit={form1.onSubmit((values) =>
-                submit({ ...values, action: "tracking" }, { method: "post" })
-              )}
-            >
-              <InputWithButton
-                w={{ sm: 700, md: 900 }}
-                mx={"auto"}
-                {...form1.getInputProps("reference")}
+    <PublicPage>
+      <section className="hero">
+        <Container size="lg" py={{ base: 56, sm: 96 }} pos="relative" style={{ zIndex: 1 }}>
+          <Stack gap={28}>
+            <h1 className="route-code wide" aria-label="Toronto to Lagos and back">
+              <span>YYZ</span>
+              <span className="arrow" aria-hidden>
+                ⇄
+              </span>
+              <span>LOS</span>
+            </h1>
+            <Text fz={{ base: "lg", sm: 22 }} maw={560} c="#cfe0f5" lh={1.45}>
+              Parcels and barrels between Toronto and Lagos, by air and sea, since 2010.
+            </Text>
+            <Form method="get" action="/tracking" className="hero-track" role="search">
+              <label htmlFor="hero-ref" className="sr-only" style={{ position: "absolute", left: -9999 }}>
+                Reference number
+              </label>
+              <input
+                id="hero-ref"
+                name="ref"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="Reference number, e.g. 1417"
+                required
               />
-            </form>
-          </Tabs.Panel>
-          <Tabs.Panel value="second">
-            <QuoteCalculator data={actionData} />
-          </Tabs.Panel>
-        </Stack>
-      </Tabs>
-      <Image src={wave} style={{ marginTop: -20 }} />
-      <Flex wrap={{md:"nowrap"}} px={{ md: 100 }}>
-        <Stack>
-          <Title order={1} mt={25} c={"gray.8"}>
-            Your Premier Shipping Partner
+              <Button type="submit" size="md" color="smtn">
+                Track
+              </Button>
+            </Form>
+            <Group gap="lg">
+              <Anchor component={Link} to="/pricing" c="white" fw={600} underline="always">
+                See prices
+              </Anchor>
+              <Anchor component={Link} to="/contact" c="white" fw={600} underline="always">
+                Find an office
+              </Anchor>
+            </Group>
+          </Stack>
+        </Container>
+      </section>
+
+      <Container size="lg" className="section">
+        <SimpleGrid cols={{ base: 1, md: 2 }} spacing={48}>
+          <Stack gap="md">
+            <Title order={2} fz={{ base: 28, sm: 36 }}>
+              What will it cost?
+            </Title>
+            <Text className="muted" maw={460} fz="lg">
+              Air cargo is priced by the kilogram. Big, light boxes are priced by size instead, so
+              measure before you pack.
+            </Text>
+            <Stack gap={10} mt="sm">
+              <PriceLine label="Toronto → Lagos by air" value={`from ${formatMoney(11, "CAD")}/kg`} />
+              <PriceLine label="Lagos → Toronto by air" value={`from ${formatMoney(5500, "NGN")}/kg`} />
+              <PriceLine label="Ocean barrel to Lagos" value={`${formatMoney(300, "CAD")} small, ${formatMoney(380, "CAD")} large`} />
+            </Stack>
+            <Anchor component={Link} to="/pricing" fw={700} mt="xs">
+              Full price list
+            </Anchor>
+          </Stack>
+          <QuoteCalculator />
+        </SimpleGrid>
+      </Container>
+
+      <Box style={{ background: "var(--surface)", borderBlock: "1px solid var(--line)" }}>
+        <Container size="lg" className="section">
+          <Title order={2} fz={{ base: 28, sm: 36 }} mb={36}>
+            How shipping with us works
           </Title>
-          <Divider h={5} w={75} bg={"blue.5"} />
-          <Image
-            src={ghanabag}
-            w={{ xs: "100%", md: "80%" }}
-            mt={20}
-            style={{ borderRadius: 20 }}
-          />
-           <Title order={1} mt={25} c={"gray.8"}>
-            Est 2010
+          <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing={32}>
+            {STEPS.map((step, i) => (
+              <Stack key={step.title} gap={8}>
+                <Text className="wide num" fw={900} fz={44} lh={1} c="smtn.6">
+                  {i + 1}
+                </Text>
+                <Text fw={800} fz="lg">
+                  {step.title}
+                </Text>
+                <Text className="muted">{step.body}</Text>
+              </Stack>
+            ))}
+          </SimpleGrid>
+        </Container>
+      </Box>
+
+      <Container size="lg" className="section">
+        <Group justify="space-between" align="flex-end" mb={28}>
+          <Title order={2} fz={{ base: 28, sm: 36 }}>
+            Two offices, one route
           </Title>
-          <Divider h={5} w={75} bg={"blue.5"} />
-        </Stack>
-        <Stack ml={{ md: "auto" }}>
-          <Image src={ghana}ml={{ md: "auto" }}w={{ xs: "100%", md: "80%" }} style={{ borderRadius: 20 }} />
-          <Title order={1} mt={25} ml="auto" c={"gray.8"}>
-            We Deliver Value
-          </Title>
-          <Divider h={5} w={75} ml="auto" bg={"blue.5"} />
-          <Image src={retha} ml={{ md: "auto" }} w={{ xs: "100%", md: "80%" }} style={{ borderRadius: 20 }} />
-        </Stack>
-      </Flex>
-      <Flex
-        w={"100%"}
-        bg={"blue"}
-        c={"white"}
-        wrap={"wrap"}
-        h={300}
-        my={50}
-        p={100}
-      >
-        <Stack mb={20}>
-          <Title>Got any feedback?</Title>
-          <Text>{"We're eager to listen!"}</Text>
-        </Stack>
-        <Group ml={{ md: "auto" }} mt={{ xs: 20, md: 0 }}>
-          <Button
-            bg={"black"}
-            style={{ borderRadius: 20 }}
-            component="a"
-            href="mailto:makepencils@gmail.com"
-          >
-            <IconArrowRight />
-          </Button>
+          <Text className="muted">{HOURS}</Text>
         </Group>
-      </Flex>
-      <Flex wrap={"wrap"} mb={75}>
-        <Card
-          shadow="sm"
-          padding="lg"
-          radius="md"
-          withBorder
-          w={400}
-          mx={"auto"}
-          mt={50}
-        >
-          <Card.Section>
-            <Image
-              src={tracking}
-              height={300}
-              alt="Norway"
-            />
-          </Card.Section>
+        <SimpleGrid cols={{ base: 1, md: 2 }} spacing={24}>
+          {OFFICES.map((office) => (
+            <div key={office.code} className="label">
+              <div className="label-band">
+                <span>{office.name}</span>
+                <span className="wide" style={{ fontWeight: 900 }}>
+                  {office.code}
+                </span>
+              </div>
+              <Stack p={20} gap={6}>
+                <Text fz="lg" fw={700}>
+                  {office.address}
+                </Text>
+                <Group gap="lg" mt={6}>
+                  <Anchor href={`tel:${office.tel}`} fw={700}>
+                    {office.phone}
+                  </Anchor>
+                  <Anchor
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(office.address)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Directions
+                  </Anchor>
+                </Group>
+              </Stack>
+            </div>
+          ))}
+        </SimpleGrid>
+      </Container>
+    </PublicPage>
+  );
+}
 
-          <Group justify="space-between" mt="md" mb="xs">
-            <Text fw={500}>Track your package</Text>
-          </Group>
-
-          <Text size="sm" c="dimmed">
-            Stay informed with real-time updates on your shipment&apos;s
-            journey. Our advanced tracking system provides minute-by-minute
-            location data, estimated delivery times, and notifications at key
-            milestones.
-          </Text>
-
-          <Button color="blue" fullWidth mt="md" radius="md" component="a" href="/tracking">
-            Track your package
-          </Button>
-        </Card>
-        <Card
-          shadow="sm"
-          padding="lg"
-          radius="md"
-          withBorder
-          w={400}
-          mx={"auto"}
-          mt={50}
-        >
-          <Card.Section>
-            <Image
-              src={naira}
-              height={300}
-              alt="Norway"
-            />
-          </Card.Section>
-
-          <Group justify="space-between" mt="md" mb="xs">
-            <Text fw={500}>Competitive Pricing</Text>
-          </Group>
-
-          <Text size="sm" c="dimmed">
-            Discover our rates. Save more with our volume discounts. Our
-            competitive pricing ensures you get the best value for every
-            shipment, whether you&apos;re sending one package or a hundred.
-          </Text>
-
-          <Button color="blue" fullWidth mt="md" radius="md" component="a" href="/pricing">
-            Explore our rates
-          </Button>
-        </Card>
-
-        <Card
-          shadow="sm"
-          padding="lg"
-          radius="md"
-          withBorder
-          w={400}
-          mx={"auto"}
-          mt={50}
-        >
-          <Card.Section>
-            <Image
-              src={confused}
-              height={300}
-              alt="Norway"
-            />
-          </Card.Section>
-
-          <Group justify="space-between" mt="md" mb="xs">
-            <Text fw={500}>Got Questions?</Text>
-          </Group>
-
-          <Text size="sm" c="dimmed">
-            Find answers to your most pressing questions on our comprehensive
-            FAQ page.
-          </Text>
-
-          <Button color="blue" fullWidth mt="md" radius="md" component="a" href="/faq">
-            Visit our FAQ page
-          </Button>
-        </Card>
-      </Flex>
-      <Contact />
-    </Stack>
+function PriceLine({ label, value }: { label: string; value: string }) {
+  return (
+    <Group justify="space-between" py={10} style={{ borderBottom: "1px solid var(--line)" }} wrap="nowrap">
+      <Text fw={600}>{label}</Text>
+      <Text fw={800} className="num" ta="right">
+        {value}
+      </Text>
+    </Group>
   );
 }

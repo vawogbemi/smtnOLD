@@ -1,68 +1,60 @@
-// Import styles of packages that you've installed.
-// All packages except `@mantine/hooks` require styles imports
 import "@mantine/core/styles.css";
+import "@mantine/notifications/styles.css";
+import "@mantine/spotlight/styles.css";
+import "@mantine/dropzone/styles.css";
+import "./styles/app.css";
+
+import {
+  Button,
+  ColorSchemeScript,
+  Container,
+  MantineProvider,
+  Stack,
+  Text,
+  Title,
+  mantineHtmlProps,
+} from "@mantine/core";
+import { ModalsProvider } from "@mantine/modals";
+import { Notifications } from "@mantine/notifications";
 import {
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
-  useLoaderData,
-} from "@remix-run/react";
-import {
-  AppShell,
-  AppShellHeader,
-  AppShellMain,
-  ColorSchemeScript,
-  Container,
-  MantineProvider,
-  createTheme,
-} from "@mantine/core";
-import cx from "clsx";
-import classes from "./root.module.css";
-import { HeaderSimple } from "./components/Misc/HeaderSimple/HeaderSimple";
-import { LoaderFunctionArgs } from "@remix-run/node";
-import { supabaseClient } from "./api/supabase";
-import { createBrowserClient } from "@supabase/ssr";
+  isRouteErrorResponse,
+} from "react-router";
+import type { Route } from "./+types/root";
+import { theme } from "./theme";
 
-const theme = createTheme({
-  fontFamily: "Open Sans, sans-serif",
-  primaryColor: "blue",
-  components: {
-    Container: Container.extend({
-      classNames: (_, { size }) => ({
-        root: cx({ [classes.responsiveContainer]: size === "responsive" }),
-      }),
-    }),
+export const links: Route.LinksFunction = () => [
+  { rel: "icon", href: "/favicon.ico" },
+  { rel: "preconnect", href: "https://fonts.googleapis.com" },
+  { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+  {
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap",
   },
-});
-
-export async function loader({ request }: LoaderFunctionArgs) {
-  const supabase = await supabaseClient(request);
-
-  const user = await supabase.auth.getUser();
-
-  return {
-    env: {
-      SUPABASE_URL: process.env.SUPABASE_URL!,
-      SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY!,
-    },
-    user: user.data.user,
-  };
-}
+];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" {...mantineHtmlProps}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#0B2A4A" />
         <Meta />
         <Links />
-        <ColorSchemeScript />
+        <ColorSchemeScript defaultColorScheme="light" />
       </head>
       <body>
-        <MantineProvider theme={theme}>{children}</MantineProvider>
+        <MantineProvider theme={theme} defaultColorScheme="light">
+          <ModalsProvider>
+            <Notifications position="top-right" />
+            {children}
+          </ModalsProvider>
+        </MantineProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -71,35 +63,33 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  const { env, user } = useLoaderData<typeof loader>();
+  return <Outlet />;
+}
 
-  const supabase = createBrowserClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
-
-  supabase.auth.onAuthStateChange((event, session) => {
-    if (event === "SIGNED_OUT") {
-      // delete cookies on sign out
-      const expires = new Date(0).toUTCString();
-      document.cookie = `my-access-token=; path=/; expires=${expires}; SameSite=Lax; secure`;
-      document.cookie = `my-refresh-token=; path=/; expires=${expires}; SameSite=Lax; secure`;
-    } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-      const maxAge = 100 * 365 * 24 * 60 * 60; // 100 years, never expires
-      document.cookie = `my-access-token=${
-        session!.access_token
-      }; path=/; max-age=${maxAge}; SameSite=Lax; secure`;
-      document.cookie = `my-refresh-token=${
-        session!.refresh_token
-      }; path=/; max-age=${maxAge}; SameSite=Lax; secure`;
-    }
-  });
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const notFound = isRouteErrorResponse(error) && error.status === 404;
+  const title = notFound ? "We can't find that page" : "Something went wrong";
+  const detail = notFound
+    ? "Check the address, or look up your order by its reference number."
+    : isRouteErrorResponse(error)
+      ? error.data || error.statusText
+      : "The error was logged. Try again in a moment.";
+  if (!notFound && !isRouteErrorResponse(error)) console.error(error);
 
   return (
-    <AppShell header={{ height: 60 }} padding={"xl"} bg="gray.0">
-      <AppShellHeader mb={"xl"}>
-        <HeaderSimple />
-      </AppShellHeader>
-      <AppShellMain>
-        <Outlet context={{ user, supabase }} />
-      </AppShellMain>
-    </AppShell>
+    <Container size="sm" py={120}>
+      <Stack gap="md" align="flex-start">
+        <Text className="wide num" fw={900} fz={72} lh={1} c="smtn.6">
+          {isRouteErrorResponse(error) ? error.status : "500"}
+        </Text>
+        <Title order={1}>{title}</Title>
+        <Text c="dimmed" maw={480}>
+          {String(detail)}
+        </Text>
+        <Button component="a" href={notFound ? "/tracking" : "/"} mt="sm">
+          {notFound ? "Track an order" : "Go to the home page"}
+        </Button>
+      </Stack>
+    </Container>
   );
 }

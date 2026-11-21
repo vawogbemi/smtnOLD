@@ -1,36 +1,81 @@
-# Welcome to Remix + Vite!
+# SMTN Cargo
 
-📖 See the [Remix docs](https://remix.run/docs) and the [Remix Vite docs](https://remix.run/docs/en/main/guides/vite) for details on supported features.
+Website and staff dashboard for SMTN International: parcels and barrels between
+Toronto and Lagos. Runs on Cloudflare Workers with a D1 database.
 
-## Development
+- **Public site:** home, prices with a calculator, tracking, pickup pass (QR),
+  delivery requests, help, contact.
+- **Staff dashboard** at `/dashboard` (not linked from the site): overview, new
+  orders, shipments, customers, manifest import (Word, PDF, CSV), email outbox,
+  printable 4×6 labels with QR codes, PDF manifests, ⌘K search.
 
-Run the Vite dev server:
+Stack: React Router 7 · React 19 · Mantine 8 · Cloudflare Workers, D1 and Email
+Service · Google sign-in.
 
-```shellscript
-npm run dev
+## Run it locally
+
+```bash
+pnpm install
+cp .dev.vars.example .dev.vars      # DEMO=1: sample data, held emails
+pnpm db:migrate:local
+pnpm dev                            # http://localhost:5173
 ```
 
-## Deployment
+Open `http://localhost:5173/dashboard` and choose **Open the demo dashboard**.
+Local development uses a database file under `.wrangler/` on your computer. It
+never touches production data, and in demo mode no email leaves the machine:
+messages are held in **Emails** in the dashboard.
 
-First, build your app for production:
-
-```sh
-npm run build
+```bash
+pnpm test        # pricing and manifest import
+pnpm typecheck
 ```
 
-Then run the app in production mode:
+## Deploy to Cloudflare
 
-```sh
-npm start
+The Worker is named `smtnold` on purpose: `smtn` is the live Worker for
+smtncargo.com and must not be overwritten.
+
+1. **Database.** `npx wrangler d1 create smtnold`, put the printed id in
+   `wrangler.jsonc` (`database_id`), then `pnpm db:migrate:remote`.
+2. **Email.** In the Cloudflare dashboard, set up Email Service for
+   smtninternational.com so the Worker may send as `MAIL_FROM`.
+3. **Google sign-in.** In Google Cloud Console → APIs & Services → Credentials,
+   create an OAuth client (Web application). Add the redirect URI
+   `https://<your worker address>/auth/callback` (and
+   `http://localhost:5173/auth/callback` to try it locally). Then:
+   ```bash
+   npx wrangler secret put GOOGLE_CLIENT_ID
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   npx wrangler secret put SESSION_SECRET   # any long random string
+   ```
+4. **Settings.** In `wrangler.jsonc` set `APP_URL` to the public address, and
+   `STAFF_EMAILS` to the Google accounts allowed in (emails or `@domain`).
+5. `pnpm deploy`
+
+Never set `DEMO` in production. Demo sign-in also only works on localhost.
+
+## Moving the old Supabase data
+
+`scripts/export-supabase.mjs` only reads from Supabase (GET requests) and
+writes a SQL file. Order ids are kept, so old links keep working.
+
+```bash
+SUPABASE_URL=... SUPABASE_SERVICE_ROLE=... node scripts/export-supabase.mjs > supabase-export.sql
+npx wrangler d1 execute smtnold --remote --file supabase-export.sql
 ```
 
-Now you'll need to pick a host to deploy it to.
+Afterwards, rotate the Supabase service-role key and the Twilio auth token:
+both were committed to the old repository's history.
 
-### DIY
+## Where things live
 
-If you're familiar with deploying Node applications, the built-in Remix app server is production-ready.
-
-Make sure to deploy the output of `npm run build`
-
-- `build/server`
-- `build/client`
+| What | Where |
+| --- | --- |
+| Prices (one source for site, calculator and order form) | `app/lib/pricing.ts` |
+| Database schema | `migrations/` |
+| All database queries | `app/lib/data/d1.server.ts` |
+| Staff sign-in and the staff list check | `app/lib/auth.server.ts` |
+| Emails | `app/lib/mail/` |
+| Manifest import | `app/lib/import/` |
+| Labels and manifest PDFs | `app/lib/pdf.client.ts` |

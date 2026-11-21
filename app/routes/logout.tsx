@@ -1,9 +1,11 @@
-import { LoaderFunctionArgs, redirect } from "@remix-run/node";
-import { supabaseClient } from "~/api/supabase";
+import { redirect } from "react-router";
+import { signOut } from "~/lib/auth.server";
+import type { Route } from "./+types/logout";
 
-export async function loader({request}: LoaderFunctionArgs) {
-    const supabase = supabaseClient(request)
-    await supabase.auth.signOut()
+export function loader() {
+  return redirect("/dashboard");
+}
 
-    return redirect("/")
+export function action({ request }: Route.ActionArgs) {
+  return signOut(request);
 }

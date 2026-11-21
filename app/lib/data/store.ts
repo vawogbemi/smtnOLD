@@ -1,0 +1,50 @@
+import type {
+  Box,
+  Customer,
+  DeliveryRequest,
+  EmailRecord,
+  CustomerSummary,
+  DashboardStats,
+  NewOrderInput,
+  Order,
+  OrderPatch,
+  OrderWithShipment,
+  PickupPass,
+  PublicTracking,
+  Shipment,
+} from "../types";
+
+/**
+ * Every read and write the app makes. Routes never query the database
+ * directly, so the demo store and the Supabase store stay interchangeable.
+ */
+export interface DataStore {
+  // Public, by reference number.
+  tracking(id: number): Promise<PublicTracking | null>;
+  pickupPass(id: number): Promise<PickupPass | null>;
+
+  // Staff.
+  stats(): Promise<DashboardStats>;
+  listShipments(): Promise<Shipment[]>;
+  getShipment(id: number): Promise<Shipment | null>;
+  advanceShipment(id: number): Promise<Shipment | null>;
+  ordersForShipment(id: number): Promise<Order[]>;
+  recentOrders(limit: number): Promise<OrderWithShipment[]>;
+  getOrder(id: number): Promise<{ order: OrderWithShipment; boxes: Box[] } | null>;
+  boxesForShipment(id: number): Promise<Box[]>;
+  createOrder(input: NewOrderInput): Promise<Order>;
+  updateOrder(id: number, patch: OrderPatch): Promise<void>;
+  setPaid(id: number, paid: boolean): Promise<void>;
+  setReceived(id: number, received: boolean): Promise<void>;
+  deleteOrder(id: number): Promise<void>;
+  listCustomers(): Promise<CustomerSummary[]>;
+  getCustomer(id: number): Promise<Customer | null>;
+  findCustomerByPhone(phone: string): Promise<Customer | null>;
+  ordersForCustomer(id: number): Promise<OrderWithShipment[]>;
+  updateCustomer(id: number, patch: { name: string; email: string }): Promise<void>;
+  addDeliveryRequest(request: Omit<DeliveryRequest, "id" | "createdAt"> & { orderId: number }): Promise<void>;
+  deliveryRequests(orderId: number): Promise<DeliveryRequest[]>;
+  logEmail(entry: { to: string; subject: string; html: string; text: string; status: EmailRecord["status"]; error?: string }): Promise<void>;
+  emails(limit: number): Promise<EmailRecord[]>;
+  isEmpty(): Promise<boolean>;
+}

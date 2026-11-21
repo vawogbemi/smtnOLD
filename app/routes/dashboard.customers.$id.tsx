@@ -1,0 +1,126 @@
+import { Anchor, Button, Group, Stack, Table, Text, TextInput } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
+import { useEffect } from "react";
+import { Link, useFetcher, useNavigate } from "react-router";
+import { Empty, Owed } from "~/components/dash";
+import { PaidBadge, RouteText, StatusBadge } from "~/components/shipping";
+import { requireStaff } from "~/lib/auth.server";
+import { getDb, requireId } from "~/lib/data/index.server";
+import { formatDate, isEmail, referenceCode } from "~/lib/format";
+import type { Route } from "./+types/dashboard.customers.$id";
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  await requireStaff(request);
+  const id = requireId(params.id);
+  const db = await getDb(request);
+  const customer = await db.getCustomer(id);
+  if (!customer) throw new Response("Not found", { status: 404 });
+  return { customer, orders: await db.ordersForCustomer(id) };
+}
+
+export async function action({ request, params }: Route.ActionArgs) {
+  await requireStaff(request);
+  const id = requireId(params.id);
+  const form = await request.formData();
+  const name = String(form.get("name") ?? "").trim().slice(0, 120);
+  const email = String(form.get("email") ?? "").trim().toLowerCase().slice(0, 200);
+  if (name.length < 2) return { error: { name: "Enter a name." } };
+  if (email && !isEmail(email)) return { error: { email: "That email doesn't look right." } };
+  const db = await getDb(request);
+  await db.updateCustomer(id, { name, email });
+  return { saved: true };
+}
+
+export default function CustomerDetail({ loaderData }: Route.ComponentProps) {
+  const { customer, orders } = loaderData;
+  const fetcher = useFetcher<typeof action>();
+  const navigate = useNavigate();
+  const error = fetcher.data && "error" in fetcher.data ? fetcher.data.error : undefined;
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data && "saved" in fetcher.data) {
+      notifications.show({ color: "teal", message: "Customer saved" });
+    }
+  }, [fetcher.state, fetcher.data]);
+
+  const unpaid = orders.filter((o) => !o.paid);
+
+  return (
+    <Stack gap="lg">
+      <fetcher.Form method="post" className="surface" style={{ padding: 20 }} key={customer.id}>
+        <Group justify="space-between" align="flex-start" mb="md">
+          <div>
+            <Text fz={26} fw={800} lh={1.2}>
+              {customer.name || "Unnamed"}
+            </Text>
+            <Anchor href={`tel:${customer.phone}`} className="num">
+              {customer.phone}
+            </Anchor>
+            <Text fz="sm" className="muted">
+              Customer since {formatDate(customer.createdAt)} · {orders.length} orders · {unpaid.length} unpaid
+            </Text>
+          </div>
+        </Group>
+        <Group align="flex-end" gap="sm">
+          <TextInput name="name" label="Name" defaultValue={customer.name} error={error?.name} style={{ flex: 1, minWidth: 200 }} />
+          <TextInput
+            name="email"
+            label="Email"
+            type="email"
+            defaultValue={customer.email}
+            error={error?.email}
+            description={customer.email ? undefined : "Add one so they get tracking and pickup emails."}
+            style={{ flex: 1, minWidth: 220 }}
+          />
+          <Button type="submit" variant="default" loading={fetcher.state !== "idle"}>
+            Save
+          </Button>
+        </Group>
+      </fetcher.Form>
+
+      {orders.length === 0 ? (
+        <Empty title="No orders yet" />
+      ) : (
+        <div className="surface" style={{ overflow: "hidden" }}>
+          <Table.ScrollContainer minWidth={640}>
+            <Table highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Ref</Table.Th>
+                  <Table.Th>Route</Table.Th>
+                  <Table.Th>To</Table.Th>
+                  <Table.Th>Stage</Table.Th>
+                  <Table.Th>Amount</Table.Th>
+                  <Table.Th>Payment</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {orders.map((o) => (
+                  <Table.Tr key={o.id} className="row-link" onClick={() => navigate(`/dashboard/orders/${o.id}`)}>
+                    <Table.Td>
+                      <Anchor component={Link} to={`/dashboard/orders/${o.id}`} fw={800} className="num" onClick={(e) => e.stopPropagation()}>
+                        {referenceCode(o.id)}
+                      </Anchor>
+                      <Text fz="xs" className="muted">
+                        {formatDate(o.createdAt)}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>{o.shipment && <RouteText from={o.shipment.from} to={o.shipment.to} size="sm" />}</Table.Td>
+                    <Table.Td>
+                      <Text fz="sm">{o.receiver?.name}</Text>
+                    </Table.Td>
+                    <Table.Td>{o.shipment && <StatusBadge status={o.shipment.status} />}</Table.Td>
+                    <Table.Td>{o.shipment && <Owed shipping={o.shipping} clearance={o.clearance} from={o.shipment.from} to={o.shipment.to} />}</Table.Td>
+                    <Table.Td>
+                      <PaidBadge paid={o.paid} />
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </div>
+      )}
+    </Stack>
+  );
+}

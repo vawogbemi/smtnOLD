@@ -1,53 +1,82 @@
-import { Container, Title, Accordion, Stack } from "@mantine/core";
-import Contact from "./contact";
+import { Accordion, Anchor, Container, Stack, Text, Title } from "@mantine/core";
+import { Link } from "react-router";
+import { CONTACT_EMAIL, HOURS, PublicPage } from "~/components/site";
+import type { Route } from "./+types/faq";
 
-const placeholder =
-  "It can’t help but hear a pin drop from over half a mile away, so it lives deep in the mountains where there aren’t many people or Pokémon.It was born from sludge on the ocean floor. In a sterile environment, the germs within its body can’t multiply, and it dies.It has no eyeballs, so it can’t see. It checks its surroundings via the ultrasonic waves it emits from its mouth.";
+export const meta: Route.MetaFunction = () => [{ title: "Help — SMTN Cargo" }];
+
+const QUESTIONS: { q: string; a: React.ReactNode }[] = [
+  {
+    q: "Where do I find my reference number?",
+    a: "It's in the email we send when you drop off, and printed on every box label. The same number tracks your order and collects it at the other end.",
+  },
+  {
+    q: "How is air cargo priced?",
+    a: (
+      <>
+        By the kilogram, on whichever is heavier: what the box weighs, or its size weight (length × width
+        × height in inches, divided by 366). The rate per kilo drops as the order gets heavier.{" "}
+        <Anchor component={Link} to="/pricing">
+          See prices
+        </Anchor>
+        .
+      </>
+    ),
+  },
+  {
+    q: "What is the clearance fee?",
+    a: "Shipments arriving in Toronto pass through Canadian customs. Clearance is $20 flat under 10 kg, then charged per kilogram, and is paid at our Mississauga office.",
+  },
+  {
+    q: "Can I ship a barrel?",
+    a: "Yes, from Toronto to Lagos by sea: $300 for a small barrel and $380 for a large one. Barrels take longer than air cargo.",
+  },
+  {
+    q: "When do I pay?",
+    a: "Shipping is paid where you drop off. Anything still owing shows on your pickup pass and is paid before you collect.",
+  },
+  {
+    q: "How do I pick up?",
+    a: "When your order is ready we email you a pickup pass. Show it at the destination office; staff scan it and hand over your boxes.",
+  },
+  {
+    q: "Can you deliver to my door?",
+    a: "Yes. On your tracking page choose Request delivery. We'll call you to confirm the cost and a time.",
+  },
+  {
+    q: "Someone else is collecting for me. Is that fine?",
+    a: "Yes. They'll need the pickup pass or the reference number, and staff may ask for ID that matches the receiver's name.",
+  },
+];
 
 export default function Faq() {
   return (
-    <Stack>
-      <Container size="sm" h={800}>
-        <Title ta="center" mb={20}>
-          Frequently Asked Questions
-        </Title>
-
-        <Accordion variant="separated">
-          <Accordion.Item value="reset-password">
-            <Accordion.Control>How can I reset my password?</Accordion.Control>
-            <Accordion.Panel>{placeholder}</Accordion.Panel>
-          </Accordion.Item>
-
-          <Accordion.Item value="another-account">
-            <Accordion.Control>
-              Can I create more that one account?
-            </Accordion.Control>
-            <Accordion.Panel>{placeholder}</Accordion.Panel>
-          </Accordion.Item>
-
-          <Accordion.Item value="newsletter">
-            <Accordion.Control>
-              How can I subscribe to monthly newsletter?
-            </Accordion.Control>
-            <Accordion.Panel>{placeholder}</Accordion.Panel>
-          </Accordion.Item>
-
-          <Accordion.Item value="credit-card">
-            <Accordion.Control>
-              Do you store credit card information securely?
-            </Accordion.Control>
-            <Accordion.Panel>{placeholder}</Accordion.Panel>
-          </Accordion.Item>
-
-          <Accordion.Item value="payment">
-            <Accordion.Control>
-              What payment systems to you work with?
-            </Accordion.Control>
-            <Accordion.Panel>{placeholder}</Accordion.Panel>
-          </Accordion.Item>
-        </Accordion>
+    <PublicPage>
+      <Container size="sm" py={{ base: 40, sm: 72 }}>
+        <Stack gap="xl">
+          <Title order={1} fz={{ base: 34, sm: 44 }}>
+            Help
+          </Title>
+          <Accordion variant="separated" radius="md" chevronPosition="right">
+            {QUESTIONS.map(({ q, a }) => (
+              <Accordion.Item key={q} value={q}>
+                <Accordion.Control>
+                  <Text fw={700}>{q}</Text>
+                </Accordion.Control>
+                <Accordion.Panel>
+                  <Text className="muted" lh={1.6}>
+                    {a}
+                  </Text>
+                </Accordion.Panel>
+              </Accordion.Item>
+            ))}
+          </Accordion>
+          <Text className="muted">
+            Still stuck? Call either office ({HOURS.toLowerCase()}) or email{" "}
+            <Anchor href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</Anchor>.
+          </Text>
+        </Stack>
       </Container>
-      <Contact />
-    </Stack>
+    </PublicPage>
   );
 }

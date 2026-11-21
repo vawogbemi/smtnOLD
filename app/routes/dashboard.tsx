@@ -1,113 +1,162 @@
-import { Button, Card, Group, Title } from "@mantine/core";
-import { ActionFunctionArgs, json, redirect } from "@remix-run/node";
+import { ActionIcon, Avatar, Group, Kbd, Stack, Text, UnstyledButton } from "@mantine/core";
+import { Spotlight, spotlight, type SpotlightActionData } from "@mantine/spotlight";
 import {
-  Outlet,
-  useActionData,
-  useLocation,
-  useOutletContext,
-} from "@remix-run/react";
-import { SupabaseClient, User } from "@supabase/supabase-js";
-import { useState } from "react";
-import {
-  createCustomer,
-  getCustomer,
-  getOrCreateCustomer,
-} from "~/api/customer";
-import { createReferenceAndBoxes } from "~/api/reference";
-import { sendConfirmation } from "~/api/send";
-import { createReceiever } from "~/api/receiver";
-import { getOrCreateShipment, updateShipmentPackages } from "~/api/shipment";
-import { LoginCard } from "~/components/Misc/LoginCard/LoginCard";
-import { NewReferenceForm } from "~/components/NewReference/NewReferenceForm";
+  IconFileImport,
+  IconHome,
+  IconLogout,
+  IconMail,
+  IconPackages,
+  IconPlus,
+  IconSearch,
+  IconTruck,
+  IconUsers,
+} from "@tabler/icons-react";
+import { Form, NavLink, Outlet, useNavigate } from "react-router";
+import { requireStaff } from "~/lib/auth.server";
+import { getDb } from "~/lib/data/index.server";
+import { isDemo } from "~/lib/env.server";
+import { CITY, referenceCode } from "~/lib/format";
+import type { Route } from "./+types/dashboard";
 
-async function submitReference(formData: FormData) {
-  const customer = await getOrCreateCustomer(formData, "phone");
-  if (!customer) return null;
-
-  const shipment = await getOrCreateShipment(formData);
-  if (!shipment) return null;
-
-  const receiver = await createReceiever(
-    formData
-  );
-  if (!receiver) return null;
-
-  const reference = await createReferenceAndBoxes(
-    formData,
-    shipment,
-    customer,
-    receiver[0]
-  );
-  if (!reference) return null;
-
-  await updateShipmentPackages(shipment, formData);
-  await sendConfirmation(formData, reference);
-  
-  fetch("https://www.smtncargo.com/smtn/webhook/order", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
+export async function loader({ request }: Route.LoaderArgs) {
+  const user = await requireStaff(request);
+  const db = await getDb(request);
+  const [customers, orders] = await Promise.all([db.listCustomers(), db.recentOrders(200)]);
+  return {
+    user,
+    demo: isDemo(request),
+    search: {
+      customers: customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone })),
+      orders: orders.map((o) => ({
+        id: o.id,
+        sender: o.sender?.name ?? "",
+        receiver: o.receiver?.name ?? "",
+        route: o.shipment ? `${CITY[o.shipment.from].code} → ${CITY[o.shipment.to].code}` : "",
+      })),
     },
-    body: JSON.stringify({
-      customer,
-      shipment,
-      receiver,
-      reference,
-    }),
-  });
-
-  return redirect(`/dashboard/references/${reference.id}`);
+  };
 }
 
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const formData = await request.formData();
-  const action = formData.get("action") as string;
-  switch (action) {
-    case "queryCustomer":
-      return json(await getCustomer(formData, "phone"));
-    case "createCustomer":
-      return json(await createCustomer(formData));
-    case "submit":
-      return await submitReference(formData);
-    default:
-      return null;
-  }
-};
+const NAV = [
+  { to: "/dashboard", label: "Overview", icon: IconHome, end: true },
+  { to: "/dashboard/new", label: "New order", icon: IconPlus },
+  { to: "/dashboard/shipments", label: "Shipments", icon: IconTruck },
+  { to: "/dashboard/customers", label: "Customers", icon: IconUsers },
+  { to: "/dashboard/import", label: "Import", icon: IconFileImport },
+  { to: "/dashboard/outbox", label: "Emails", icon: IconMail },
+];
 
-export default function Dashboard() {
-  const { user, supabase } = useOutletContext<{
-    user: User;
-    supabase: SupabaseClient;
-  }>();
+export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
+  const { user, demo, search } = loaderData;
+  const navigate = useNavigate();
 
-  const [createReference, toggleCreateReference] = useState(false);
-  const actionData = useActionData<typeof action>();
-  const location = useLocation();
+  const actions: SpotlightActionData[] = [
+    ...NAV.map((item) => ({
+      id: item.to,
+      label: item.label,
+      leftSection: <item.icon size={18} />,
+      onClick: () => navigate(item.to),
+    })),
+    ...search.orders.map((o) => ({
+      id: `order-${o.id}`,
+      label: `Order ${referenceCode(o.id)}`,
+      description: `${o.sender} → ${o.receiver} · ${o.route}`,
+      keywords: [String(o.id), o.sender, o.receiver],
+      leftSection: <IconPackages size={18} />,
+      onClick: () => navigate(`/dashboard/orders/${o.id}`),
+    })),
+    ...search.customers.map((c) => ({
+      id: `customer-${c.id}`,
+      label: c.name || c.phone,
+      description: c.phone,
+      keywords: [c.phone],
+      leftSection: <IconUsers size={18} />,
+      onClick: () => navigate(`/dashboard/customers/${c.id}`),
+    })),
+  ];
 
-  return user ? (
+  return (
     <>
-      <Group justify="right" mt={-25} mb={10}>
-        <Button onClick={() => toggleCreateReference((prev) => !prev)}>
-          {createReference ? "Cancel" : "Create Reference"}
-        </Button>
-      </Group>
-      <Card withBorder radius="md">
-        {createReference ? (
-          <NewReferenceForm
-            data={actionData}
-            toggleCreateReference={toggleCreateReference}
-          />
-        ) : location.pathname == "/dashboard" ||
-          location.pathname == "/dashboard/" ? (
-          <>
-            <Title order={1}>Dashboard</Title>
-          </>
-        ) : (
+      {demo && <div className="demo-ribbon">Demo mode: sample data on this computer. Nothing is emailed.</div>}
+      <div className="dash">
+        <aside className="dash-side">
+          <Group gap={10} px={8} mb={18}>
+            <img src="/logo.png" alt="" width={40} height={40} style={{ background: "#fff", borderRadius: 8 }} />
+            <div>
+              <Text fw={800} c="white" lh={1.1}>
+                SMTN Cargo
+              </Text>
+              <Text fz="xs" c="#93a9c4">
+                Operations
+              </Text>
+            </div>
+          </Group>
+          <UnstyledButton
+            onClick={() => spotlight.open()}
+            px={12}
+            py={9}
+            mb={10}
+            style={{ borderRadius: 9, background: "rgba(255,255,255,0.08)", color: "#c3d3e6" }}
+          >
+            <Group justify="space-between" wrap="nowrap">
+              <Group gap={8} wrap="nowrap">
+                <IconSearch size={16} />
+                <Text fz="sm">Find anything</Text>
+              </Group>
+              <Kbd size="xs">⌘K</Kbd>
+            </Group>
+          </UnstyledButton>
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              prefetch="intent"
+              className={({ isActive }) => `nav${isActive ? " active" : ""}`}
+            >
+              <item.icon size={19} stroke={1.8} />
+              {item.label}
+            </NavLink>
+          ))}
+          <Stack mt="auto" gap={8} px={8}>
+            <Group gap={10} wrap="nowrap">
+              <Avatar src={user.picture || null} name={user.name} size={32} color="smtn" />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <Text fz="sm" c="white" fw={600} truncate>
+                  {user.name}
+                </Text>
+                <Text fz="xs" c="#93a9c4" truncate>
+                  {user.email}
+                </Text>
+              </div>
+              <Form method="post" action="/logout">
+                <ActionIcon type="submit" variant="subtle" color="gray.4" aria-label="Sign out">
+                  <IconLogout size={18} />
+                </ActionIcon>
+              </Form>
+            </Group>
+          </Stack>
+        </aside>
+        <main className="dash-main">
           <Outlet />
-        )}
-      </Card>
+        </main>
+        <nav className="dash-bar" aria-label="Dashboard">
+          {NAV.slice(0, 5).map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? "active" : "")}>
+              <item.icon size={20} />
+              {item.label.replace("New order", "New")}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+      <Spotlight
+        actions={actions}
+        shortcut={["mod + K", "/"]}
+        nothingFound="No orders or customers match."
+        highlightQuery
+        limit={8}
+        searchProps={{ leftSection: <IconSearch size={18} />, placeholder: "Order number, name or phone" }}
+      />
     </>
-  ) : (
-    <LoginCard supabase={supabase} />
   );
 }

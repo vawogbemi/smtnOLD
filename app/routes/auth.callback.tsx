@@ -1,35 +1,14 @@
-import { redirect, type LoaderFunctionArgs } from '@remix-run/node'
-import { createServerClient, parse, serialize } from '@supabase/ssr'
+import { redirect } from "react-router";
+import { SignInError, finishGoogleSignIn } from "~/lib/auth.server";
+import type { Route } from "./+types/auth.callback";
 
-export async function loader({ request }: LoaderFunctionArgs) {
-  const requestUrl = new URL(request.url)
-  const code = requestUrl.searchParams.get('code')
-  const next = requestUrl.searchParams.get('next') || '/dashboard'
-  const headers = new Headers()
-
-  if (code) {
-    const cookies = parse(request.headers.get('Cookie') ?? '')
-    const supabase = createServerClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
-      cookies: {
-        get(key) {
-          return cookies[key]
-        },
-        set(key, value, options) {
-          headers.append('Set-Cookie', serialize(key, value, options))
-        },
-        remove(key, options) {
-          headers.append('Set-Cookie', serialize(key, '', options))
-        },
-      },
-    })
-
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
-
-    if (!error) {
-      return redirect(next, { headers })
+export async function loader({ request }: Route.LoaderArgs) {
+  try {
+    return await finishGoogleSignIn(request);
+  } catch (error) {
+    if (error instanceof SignInError) {
+      throw redirect(`/login?error=${encodeURIComponent(error.message)}`);
     }
+    throw error;
   }
-
-  // return the user to an error page with instructions
-  return redirect('/auth/auth-code-error', { headers })
 }

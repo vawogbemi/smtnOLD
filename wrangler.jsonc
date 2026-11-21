@@ -1,0 +1,33 @@
+// Cloudflare Worker for the SMTN Cargo app.
+// Deliberately NOT named "smtn": that name is the live Worker for smtncargo.com.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "smtnold",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2025-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // workers.dev only until a domain is chosen on purpose.
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "smtnold",
+      // Replace with the id printed by `npx wrangler d1 create smtnold`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Cloudflare Email Service. Sender addresses must be on a domain set up in
+  // the Cloudflare dashboard (Email > Email Service).
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": {
+    "APP_URL": "http://localhost:5173",
+    "MAIL_FROM": "SMTN International <info@smtninternational.com>",
+    "OPS_EMAIL": "info@smtninternational.com",
+    // Google accounts allowed into the dashboard: emails or @domains.
+    "STAFF_EMAILS": "info@smtninternational.com,@smtninternational.com"
+  }
+  // Secrets (npx wrangler secret put NAME): GOOGLE_CLIENT_ID,
+  // GOOGLE_CLIENT_SECRET, SESSION_SECRET.
+}
