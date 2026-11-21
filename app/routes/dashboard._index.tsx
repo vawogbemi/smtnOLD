@@ -12,23 +12,23 @@ import type { Route } from "./+types/dashboard._index";
 export const meta: Route.MetaFunction = () => [{ title: "Overview — SMTN Cargo" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireStaff(request);
+  await requireStaff(request);
   const db = await getDb(request);
   const [stats, recent] = await Promise.all([db.stats(), db.recentOrders(8)]);
-  return { stats, recent, firstName: user.name.split(" ")[0] };
+  return { stats, recent };
 }
 
 const PIPE_COLORS = ["#9AA9BC", "#5468D4", "#F2A900", "#1766D1", "#12A594"];
 
 export default function Overview({ loaderData }: Route.ComponentProps) {
-  const { stats, recent, firstName } = loaderData;
+  const { stats, recent } = loaderData;
   const navigate = useNavigate();
   const total = Object.values(stats.pipeline).reduce((a, b) => a + b, 0) || 1;
 
   return (
     <>
       <PageHeader
-        title={`Good to see you, ${firstName}`}
+        title="Overview"
         description="Where every shipment stands right now."
         actions={
           <Button component={Link} to="/dashboard/new" leftSection={<IconPlus size={18} />}>

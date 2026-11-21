@@ -1,11 +1,8 @@
 # Copy to .dev.vars for local development. .dev.vars is git-ignored.
 # DEMO=1 fills the local database with sample data, holds emails instead of
-# sending them, and shows sign-in codes on screen. Only works on localhost.
+# sending them. Only works on localhost.
 # Never set DEMO in production.
 DEMO=1
 SESSION_SECRET=local-dev-only-change-me
-# Addresses that can sign in with an email code (code shown on screen locally).
-STAFF_EMAILS=staff@example.com
-# Optional, to try real Google sign-in locally:
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
+# The dashboard password.
+STAFF_PASSWORD=change-me

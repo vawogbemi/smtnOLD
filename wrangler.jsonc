@@ -26,10 +26,7 @@
   "vars": {
     "APP_URL": "https://www.smtncargo.com",
     "MAIL_FROM": "SMTN Cargo <noreply@smtncargo.com>",
-    "OPS_EMAIL": "info@smtninternational.com",
-    // Google accounts allowed into the dashboard: emails or @domains.
-    "STAFF_EMAILS": "info@smtninternational.com,@smtninternational.com"
+    "OPS_EMAIL": "info@smtninternational.com"
   }
-  // Secrets (npx wrangler secret put NAME): GOOGLE_CLIENT_ID,
-  // GOOGLE_CLIENT_SECRET, SESSION_SECRET.
+  // Secrets (npx wrangler secret put NAME): STAFF_PASSWORD, SESSION_SECRET.
 }

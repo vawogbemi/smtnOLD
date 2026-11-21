@@ -1,24 +1,28 @@
 import { createCookieSessionStorage, redirect } from "react-router";
-import { isStaffEmail, settings } from "./env.server";
+import { cf } from "./context.server";
+import { settings } from "./env.server";
 
-// Staff sign in with Google. The session is a signed, HTTP-only cookie; the
-// staff list (STAFF_EMAILS) is checked on every request, so removing someone
-// from it locks them out immediately.
+// Staff sign in with one shared password (the STAFF_PASSWORD secret).
+// - The password lives only in Cloudflare secrets, never in the code.
+// - Guessing is throttled: 5 wrong tries per network per 15 minutes, and the
+//   page locks for an hour after 30 wrong tries from anywhere.
+// - Sessions remember a fingerprint of the password, so changing the secret
+//   signs everyone out.
 
 export interface StaffUser {
-  email: string;
   name: string;
-  picture: string;
-  demo: boolean;
+  /** Fingerprint of the password this session was opened with. */
+  key: string;
 }
 
 interface SessionData {
   user: StaffUser;
-  oauthState: string;
-  oauthVerifier: string;
-  returnTo: string;
-  pendingEmail: string;
 }
+
+const PER_IP_LIMIT = 5;
+const PER_IP_WINDOW = 15 * 60_000;
+const GLOBAL_LIMIT = 30;
+const GLOBAL_WINDOW = 60 * 60_000;
 
 function sessionStorage() {
   const secret = settings().sessionSecret;
@@ -36,20 +40,28 @@ function sessionStorage() {
   });
 }
 
-export async function getSession(request: Request) {
-  return sessionStorage().getSession(request.headers.get("Cookie"));
+async function fingerprint(password: string) {
+  const data = new TextEncoder().encode(`${settings().sessionSecret}:staff:${password}`);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 
-export async function commit(session: Awaited<ReturnType<typeof getSession>>) {
-  return sessionStorage().commitSession(session);
+/** Constant-time comparison so response timing doesn't leak the password. */
+function same(a: string, b: string) {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
 }
 
 export async function getStaff(request: Request): Promise<StaffUser | null> {
-  if (!settings().sessionSecret) return null;
-  const user = (await getSession(request)).get("user");
-  if (!user) return null;
-  if (user.demo) return null;
-  return isStaffEmail(user.email) ? user : null;
+  const { sessionSecret, staffPassword } = settings();
+  if (!sessionSecret || !staffPassword) return null;
+  const session = await sessionStorage().getSession(request.headers.get("Cookie"));
+  const user = session.get("user");
+  if (!user?.key) return null;
+  return same(user.key, await fingerprint(staffPassword)) ? user : null;
 }
 
 /** Use in every staff loader and action. Redirects to sign in otherwise. */
@@ -64,118 +76,53 @@ export function safeReturnTo(value: string | null | undefined) {
   return value && value.startsWith("/") && !value.startsWith("//") ? value : "/dashboard";
 }
 
-// ------------------------------------------------------------- Google OAuth
+export async function signInWithPassword(request: Request, password: string, returnTo: string) {
+  const { staffPassword } = settings();
+  if (!staffPassword) return { error: "Sign-in isn't set up yet: STAFF_PASSWORD is missing." };
 
-const base64url = (bytes: ArrayBuffer | Uint8Array) =>
-  btoa(String.fromCharCode(...new Uint8Array(bytes)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  const db = cf.env.DB;
+  const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+  const now = Date.now();
+  const counts = await db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND created_at > ?) AS mine,
+         (SELECT COUNT(*) FROM login_attempts WHERE created_at > ?) AS everyone`,
+    )
+    .bind(ip, now - PER_IP_WINDOW, now - GLOBAL_WINDOW)
+    .first<{ mine: number; everyone: number }>();
 
-const randomToken = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
-
-function callbackUrl(request: Request) {
-  return `${new URL(request.url).origin}/auth/callback`;
-}
-
-export function googleConfigured() {
-  const s = settings();
-  return Boolean(s.googleClientId && s.googleClientSecret && s.sessionSecret);
-}
-
-export async function startGoogleSignIn(request: Request, returnTo: string) {
-  const s = settings();
-  const state = randomToken();
-  const verifier = randomToken();
-  const challenge = base64url(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
-  );
-
-  const session = await getSession(request);
-  session.set("oauthState", state);
-  session.set("oauthVerifier", verifier);
-  session.set("returnTo", safeReturnTo(returnTo));
-
-  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-  url.search = new URLSearchParams({
-    client_id: s.googleClientId,
-    redirect_uri: callbackUrl(request),
-    response_type: "code",
-    scope: "openid email profile",
-    state,
-    code_challenge: challenge,
-    code_challenge_method: "S256",
-    prompt: "select_account",
-  }).toString();
-
-  return redirect(url.toString(), { headers: { "Set-Cookie": await commit(session) } });
-}
-
-export class SignInError extends Error {}
-
-export async function finishGoogleSignIn(request: Request) {
-  const s = settings();
-  const url = new URL(request.url);
-  const session = await getSession(request);
-  const expectedState = session.get("oauthState");
-  const verifier = session.get("oauthVerifier");
-  const returnTo = safeReturnTo(session.get("returnTo"));
-  session.unset("oauthState");
-  session.unset("oauthVerifier");
-  session.unset("returnTo");
-
-  if (url.searchParams.get("error")) throw new SignInError("Google sign-in was cancelled.");
-  const code = url.searchParams.get("code");
-  if (!code || !expectedState || url.searchParams.get("state") !== expectedState || !verifier) {
-    throw new SignInError("That sign-in link expired. Start again.");
+  if ((counts?.everyone ?? 0) >= GLOBAL_LIMIT) {
+    return { error: "Sign-in is paused for an hour after too many wrong passwords." };
+  }
+  if ((counts?.mine ?? 0) >= PER_IP_LIMIT) {
+    return { error: "Too many wrong passwords. Wait 15 minutes and try again." };
   }
 
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      code,
-      client_id: s.googleClientId,
-      client_secret: s.googleClientSecret,
-      redirect_uri: callbackUrl(request),
-      grant_type: "authorization_code",
-      code_verifier: verifier,
-    }),
-  });
-  if (!response.ok) throw new SignInError("Google did not accept the sign-in. Start again.");
-  const { access_token: accessToken } = (await response.json()) as { access_token?: string };
-
-  // Ask Google who this is over TLS rather than decoding the id_token locally.
-  const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!profileResponse.ok) throw new SignInError("Could not read your Google profile.");
-  const profile = (await profileResponse.json()) as {
-    email?: string;
-    email_verified?: boolean;
-    name?: string;
-    picture?: string;
-  };
-
-  if (!profile.email || !profile.email_verified) {
-    throw new SignInError("That Google account has no verified email.");
-  }
-  if (!isStaffEmail(profile.email)) {
-    throw new SignInError(`${profile.email} is not on the staff list. Ask an admin to add it.`);
+  if (!same(password, staffPassword)) {
+    await db.batch([
+      db.prepare("INSERT INTO login_attempts (ip, created_at) VALUES (?, ?)").bind(ip, now),
+      db.prepare("DELETE FROM login_attempts WHERE created_at < ?").bind(now - 24 * 60 * 60_000),
+    ]);
+    const left = PER_IP_LIMIT - (counts?.mine ?? 0) - 1;
+    return {
+      error:
+        left > 0
+          ? `That password isn't right. ${left} ${left === 1 ? "try" : "tries"} left.`
+          : "Too many wrong passwords. Wait 15 minutes and try again.",
+    };
   }
 
-  session.set("user", {
-    email: profile.email,
-    name: profile.name ?? profile.email,
-    picture: profile.picture ?? "",
-    demo: false,
+  const storage = sessionStorage();
+  const session = await storage.getSession(request.headers.get("Cookie"));
+  session.set("user", { name: "Staff", key: await fingerprint(staffPassword) });
+  throw redirect(safeReturnTo(returnTo), {
+    headers: { "Set-Cookie": await storage.commitSession(session) },
   });
-  return redirect(returnTo, { headers: { "Set-Cookie": await commit(session) } });
 }
 
 export async function signOut(request: Request) {
-  const session = await getSession(request);
-  return redirect("/", {
-    headers: { "Set-Cookie": await sessionStorage().destroySession(session) },
-  });
+  const storage = sessionStorage();
+  const session = await storage.getSession(request.headers.get("Cookie"));
+  return redirect("/", { headers: { "Set-Cookie": await storage.destroySession(session) } });
 }

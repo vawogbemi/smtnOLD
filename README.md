@@ -10,7 +10,11 @@ Toronto and Lagos. Runs on Cloudflare Workers with a D1 database.
   printable 4×6 labels with QR codes, PDF manifests, ⌘K search.
 
 Stack: React Router 7 · React 19 · Mantine 8 · Cloudflare Workers, D1 and Email
-Service · Google sign-in.
+Service.
+
+Staff sign in with one shared password (the `STAFF_PASSWORD` secret). Wrong
+guesses are limited: 5 per network per 15 minutes, and the page locks for an
+hour after 30 from anywhere. Changing the password signs everyone out.
 
 ## Run it locally
 
@@ -21,9 +25,8 @@ pnpm db:migrate:local
 pnpm dev                            # http://localhost:5173
 ```
 
-Open `http://localhost:5173/dashboard` and sign in with an address from
-`STAFF_EMAILS` in `.dev.vars` (for example `staff@example.com`). Locally the
-sign-in code is shown on screen instead of emailed.
+Open `http://localhost:5173/dashboard` and sign in with `STAFF_PASSWORD` from
+`.dev.vars`.
 Local development uses a database file under `.wrangler/` on your computer. It
 never touches production data, and in demo mode no email leaves the machine:
 messages are held in **Emails** in the dashboard.
@@ -43,13 +46,10 @@ add it here.
    `wrangler.jsonc`). After adding a migration, run `pnpm db:migrate:remote`.
 2. **Email.** In the Cloudflare dashboard, Email Service must be enabled for
    smtncargo.com so the Worker can send as `MAIL_FROM` to any address.
-3. **Sign-in.** `npx wrangler secret put SESSION_SECRET` (any long random
-   string). Sign-in codes go out through Email Service, so nothing else is
-   needed. Optional Google sign-in: create an OAuth client in Google Cloud
-   Console with the redirect URI `https://<your worker address>/auth/callback`
-   and add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as secrets.
-4. **Settings.** In `wrangler.jsonc`, `APP_URL` is the public address and
-   `STAFF_EMAILS` the staff email addresses allowed in (addresses or `@domain`).
+3. **Sign-in.** Secrets: `SESSION_SECRET` (any long random string) and
+   `STAFF_PASSWORD`. To change the password:
+   `npx wrangler secret put STAFF_PASSWORD` (this signs everyone out).
+4. **Settings.** In `wrangler.jsonc`, `APP_URL` is the public address.
 5. `pnpm deploy`
 
 Never set `DEMO` in production. Its local-only features also only work on localhost.
@@ -62,7 +62,7 @@ Never set `DEMO` in production. Its local-only features also only work on localh
 | Prices (one source for site, calculator and order form) | `app/lib/pricing.ts` |
 | Database schema | `migrations/` |
 | All database queries | `app/lib/data/d1.server.ts` |
-| Staff sign-in (email codes, staff list check) | `app/lib/login-code.server.ts`, `app/lib/auth.server.ts` |
+| Staff sign-in (password, guess limits) | `app/lib/auth.server.ts` |
 | Emails | `app/lib/mail/` |
 | Manifest import | `app/lib/import/` |
 | Labels and manifest PDFs | `app/lib/pdf.client.ts` |

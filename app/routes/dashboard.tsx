@@ -120,13 +120,13 @@ export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
           ))}
           <Stack mt="auto" gap={8} px={8}>
             <Group gap={10} wrap="nowrap">
-              <Avatar src={user.picture || null} name={user.name} size={32} color="smtn" />
+              <Avatar name={user.name} size={32} color="smtn" />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <Text fz="sm" c="white" fw={600} truncate>
                   {user.name}
                 </Text>
                 <Text fz="xs" c="#93a9c4" truncate>
-                  {user.email}
+                  Signed in
                 </Text>
               </div>
               <Form method="post" action="/logout">
