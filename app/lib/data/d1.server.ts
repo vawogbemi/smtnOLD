@@ -4,6 +4,8 @@ import type {
   City,
   Customer,
   CustomerSummary,
+  DeliveryJob,
+  DeliveryRequest,
   Method,
   NewOrderInput,
   Order,
@@ -139,9 +141,21 @@ interface DeliveryRow {
   phone: string;
   notes: string;
   handled: number;
+  // From 0005_courier_bookings.sql.
+  courier_provider: string;
+  courier_carrier: string;
+  courier_service: string;
+  tracking_number: string;
+  tracking_url: string;
+  label_url: string;
+  courier_cost: number;
+  courier_currency: string;
+  courier_ref: string;
+  courier_test: number;
+  booked_at: string | null;
 }
 
-const toDelivery = (r: DeliveryRow) => ({
+const toDelivery = (r: DeliveryRow): DeliveryRequest => ({
   id: r.id,
   createdAt: r.created_at,
   kind: r.kind,
@@ -149,6 +163,52 @@ const toDelivery = (r: DeliveryRow) => ({
   phone: r.phone,
   notes: r.notes,
   handled: r.handled === 1,
+  booking: r.booked_at
+    ? {
+        provider: r.courier_provider,
+        carrier: r.courier_carrier,
+        service: r.courier_service,
+        trackingNumber: r.tracking_number,
+        trackingUrl: r.tracking_url,
+        labelUrl: r.label_url,
+        cost: r.courier_cost,
+        currency: r.courier_currency,
+        ref: r.courier_ref,
+        test: r.courier_test === 1,
+        bookedAt: r.booked_at,
+      }
+    : null,
+});
+
+type JobRow = DeliveryRow & {
+  r_name: string | null;
+  r_phone: string | null;
+  r_email: string | null;
+  packages: number;
+  paid: number;
+  received: number;
+  status: ShipmentStatus;
+  destination: City;
+};
+
+const JOB_SELECT = `SELECT d.*, r.name AS r_name, r.phone AS r_phone, r.email AS r_email, o.packages, o.paid,
+                           o.received, s.status, s.destination
+                      FROM delivery_requests d
+                      JOIN orders o ON o.id = d.order_id
+                      JOIN shipments s ON s.id = o.shipment_id
+                      LEFT JOIN receivers r ON r.id = o.receiver_id`;
+
+const toJob = (r: JobRow): DeliveryJob => ({
+  ...toDelivery(r),
+  orderId: r.order_id,
+  receiverName: r.r_name ?? "",
+  receiverPhone: r.r_phone ?? "",
+  receiverEmail: r.r_email ?? "",
+  packages: r.packages,
+  paid: r.paid === 1,
+  received: r.received === 1,
+  status: r.status,
+  to: r.destination,
 });
 
 export function d1Store(db: D1Database): DataStore {
@@ -496,37 +556,41 @@ export function d1Store(db: D1Database): DataStore {
     },
 
     async deliveryJobs() {
-      const rows = await all<
-        DeliveryRow & {
-          r_name: string | null;
-          r_phone: string | null;
-          packages: number;
-          paid: number;
-          received: number;
-          status: ShipmentStatus;
-          destination: City;
-        }
-      >(
-        `SELECT d.*, r.name AS r_name, r.phone AS r_phone, o.packages, o.paid, o.received,
-                s.status, s.destination
-           FROM delivery_requests d
-           JOIN orders o ON o.id = d.order_id
-           JOIN shipments s ON s.id = o.shipment_id
-           LEFT JOIN receivers r ON r.id = o.receiver_id
-          ORDER BY d.handled, d.id DESC
-          LIMIT 500`,
-      );
-      return rows.map((r) => ({
-        ...toDelivery(r),
-        orderId: r.order_id,
-        receiverName: r.r_name ?? "",
-        receiverPhone: r.r_phone ?? "",
-        packages: r.packages,
-        paid: r.paid === 1,
-        received: r.received === 1,
-        status: r.status,
-        to: r.destination,
-      }));
+      const rows = await all<JobRow>(`${JOB_SELECT} ORDER BY d.handled, d.id DESC LIMIT 500`);
+      return rows.map(toJob);
+    },
+
+    async deliveryJob(id) {
+      const row = await first<JobRow>(`${JOB_SELECT} WHERE d.id = ?`, id);
+      if (!row) return null;
+      const boxes = await all<BoxRow>("SELECT * FROM boxes WHERE order_id = ? ORDER BY number", row.order_id);
+      return { job: toJob(row), boxes: boxes.map(toBox) };
+    },
+
+    async saveCourierBooking(id, b) {
+      await db
+        .prepare(
+          `UPDATE delivery_requests
+              SET courier_provider = ?, courier_carrier = ?, courier_service = ?, tracking_number = ?,
+                  tracking_url = ?, label_url = ?, courier_cost = ?, courier_currency = ?, courier_ref = ?,
+                  courier_test = ?, booked_at = ?, handled = 1
+            WHERE id = ?`,
+        )
+        .bind(
+          b.provider,
+          b.carrier,
+          b.service,
+          b.trackingNumber,
+          b.trackingUrl,
+          b.labelUrl,
+          b.cost,
+          b.currency,
+          b.ref,
+          b.test ? 1 : 0,
+          now(),
+          id,
+        )
+        .run();
     },
 
     async openDeliveryCount() {

@@ -6,3 +6,8 @@ DEMO=1
 SESSION_SECRET=local-dev-only-change-me
 # The dashboard password.
 STAFF_PASSWORD=change-me
+# Courier booking on /dashboard/deliveries (Shippo). Use a TEST key (shippo_test_…);
+# live keys are ignored unless COURIER_LIVE=1. In production:
+# npx wrangler secret put SHIPPO_API_KEY
+# SHIPPO_API_KEY=shippo_test_...
+# EasyPost also works (EASYPOST_API_KEY=EZTK…) but isn't in use.

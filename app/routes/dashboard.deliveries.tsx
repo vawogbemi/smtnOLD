@@ -1,7 +1,8 @@
 import { Anchor, Badge, Button, CopyButton, Group, SegmentedControl, Stack, Text } from "@mantine/core";
-import { IconCheck, IconCopy, IconPhone, IconRotate } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconPhone, IconRotate, IconTruckDelivery } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
+import { BookCourierDrawer, BookingSummary } from "~/components/courier";
 import { Empty, PageHeader } from "~/components/dash";
 import { PaidBadge, StatusBadge } from "~/components/shipping";
 import { requireStaff } from "~/lib/auth.server";
@@ -33,12 +34,15 @@ export default function Deliveries({ loaderData }: Route.ComponentProps) {
   const open = jobs.filter((j) => !j.handled);
   const [filter, setFilter] = useState("open");
   const shown = filter === "open" ? open : filter === "done" ? jobs.filter((j) => j.handled) : jobs;
+  // Lives here, not in <Job>, so the drawer stays open on its "Booked" screen after the job moves to Done.
+  const [bookingId, setBookingId] = useState<number | null>(null);
+  const bookingJob = jobs.find((j) => j.id === bookingId);
 
   return (
     <>
       <PageHeader
         title="Deliveries"
-        description="Customers ask for delivery from their tracking page. Mark each one done once it's arranged."
+        description="Customers ask for delivery from their tracking page. Book a courier, or mark it done once it's arranged."
       />
       {jobs.length === 0 ? (
         <Empty title="No delivery requests yet">
@@ -63,17 +67,18 @@ export default function Deliveries({ loaderData }: Route.ComponentProps) {
           ) : (
             <div className="surface" style={{ overflow: "hidden" }}>
               {shown.map((job) => (
-                <Job key={job.id} job={job} />
+                <Job key={job.id} job={job} onBook={() => setBookingId(job.id)} />
               ))}
             </div>
           )}
         </Stack>
       )}
+      {bookingJob && <BookCourierDrawer key={bookingJob.id} job={bookingJob} opened onClose={() => setBookingId(null)} />}
     </>
   );
 }
 
-function Job({ job }: { job: DeliveryJob }) {
+function Job({ job, onBook }: { job: DeliveryJob; onBook: () => void }) {
   const fetcher = useFetcher<typeof action>();
   const handled = fetcher.formData ? fetcher.formData.get("handled") === "true" : job.handled;
   const ready = job.status >= 4;
@@ -130,25 +135,38 @@ function Job({ job }: { job: DeliveryJob }) {
             {job.notes}
           </Text>
         )}
+        {job.booking && <BookingSummary booking={job.booking} />}
         <Text fz="xs" className="muted">
           Asked {formatDate(job.createdAt, true)}
           {!ready && !job.received && " · Not in the office yet"}
           {!job.paid && " · Collect the balance first"}
         </Text>
       </Stack>
-      <fetcher.Form method="post">
-        <input type="hidden" name="id" value={job.id} />
-        <input type="hidden" name="handled" value={String(!handled)} />
-        {handled ? (
-          <Button type="submit" variant="default" leftSection={<IconRotate size={16} />}>
-            Reopen
-          </Button>
-        ) : (
-          <Button type="submit" leftSection={<IconCheck size={16} />}>
-            Mark done
+      <Stack gap="xs" className="delivery-actions">
+        {!job.booking && job.address && !handled && (
+          <Button onClick={onBook} leftSection={<IconTruckDelivery size={16} />}>
+            Book courier
           </Button>
         )}
-      </fetcher.Form>
+        <fetcher.Form method="post">
+          <input type="hidden" name="id" value={job.id} />
+          <input type="hidden" name="handled" value={String(!handled)} />
+          {handled ? (
+            <Button type="submit" variant="default" fullWidth leftSection={<IconRotate size={16} />}>
+              Reopen
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              variant={job.address && !job.booking ? "default" : "filled"}
+              fullWidth
+              leftSection={<IconCheck size={16} />}
+            >
+              Mark done
+            </Button>
+          )}
+        </fetcher.Form>
+      </Stack>
     </div>
   );
 }

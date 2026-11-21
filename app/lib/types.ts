@@ -142,6 +142,25 @@ export interface DeliveryRequest {
   phone: string;
   notes: string;
   handled: boolean;
+  /** Set once staff buy a courier label for it. */
+  booking: CourierBooking | null;
+}
+
+/** A courier label bought for a delivery request (Shippo or EasyPost). */
+export interface CourierBooking {
+  provider: string;
+  carrier: string;
+  service: string;
+  trackingNumber: string;
+  trackingUrl: string;
+  labelUrl: string;
+  cost: number;
+  currency: string;
+  /** The provider's id for the shipment, for refunds and support. */
+  ref: string;
+  /** Bought with a test/sandbox key: not a real shipment. */
+  test: boolean;
+  bookedAt: string;
 }
 
 /** A delivery request with what staff need to arrange it. */
@@ -149,6 +168,7 @@ export interface DeliveryJob extends DeliveryRequest {
   orderId: number;
   receiverName: string;
   receiverPhone: string;
+  receiverEmail: string;
   packages: number;
   paid: boolean;
   received: boolean;

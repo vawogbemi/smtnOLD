@@ -1,5 +1,6 @@
 import type {
   Box,
+  CourierBooking,
   Customer,
   DeliveryJob,
   DeliveryRequest,
@@ -45,12 +46,16 @@ export interface DataStore {
   findCustomerByPhone(phone: string): Promise<Customer | null>;
   ordersForCustomer(id: number): Promise<OrderWithShipment[]>;
   updateCustomer(id: number, patch: { name: string; email: string; phone: string }): Promise<"ok" | "phone-taken">;
-  addDeliveryRequest(request: Omit<DeliveryRequest, "id" | "createdAt" | "handled"> & { orderId: number }): Promise<void>;
+  addDeliveryRequest(request: Omit<DeliveryRequest, "id" | "createdAt" | "handled" | "booking"> & { orderId: number }): Promise<void>;
   deliveryRequests(orderId: number): Promise<DeliveryRequest[]>;
   /** Every delivery request, newest first, open ones before done ones. */
   deliveryJobs(): Promise<DeliveryJob[]>;
   openDeliveryCount(): Promise<number>;
   setDeliveryHandled(id: number, handled: boolean): Promise<void>;
+  /** One delivery request with its order's boxes, for booking a courier. */
+  deliveryJob(id: number): Promise<{ job: DeliveryJob; boxes: Box[] } | null>;
+  /** Saves a bought courier label on the request and marks it done. */
+  saveCourierBooking(id: number, booking: Omit<CourierBooking, "bookedAt">): Promise<void>;
   logEmail(entry: { to: string; subject: string; html: string; text: string; status: EmailRecord["status"]; error?: string }): Promise<void>;
   emails(limit: number): Promise<EmailRecord[]>;
   isEmpty(): Promise<boolean>;
