@@ -1,5 +1,5 @@
-import { SignIn } from "@clerk/react-router";
-import { Container, Stack, Text, Title } from "@mantine/core";
+import { ClerkLoading, SignIn } from "@clerk/react-router";
+import { Container, Loader, Stack, Text, Title } from "@mantine/core";
 import type { Route } from "./+types/_customer.sign-in.$";
 
 export const meta: Route.MetaFunction = () => [{ title: "Sign in — SMTN Cargo" }];
@@ -16,6 +16,9 @@ export default function SignInPage() {
             Fill in your drop-off form before you come in, see every order you've sent, and keep your receivers saved.
           </Text>
         </Stack>
+        <ClerkLoading>
+          <Loader my={80} aria-label="Loading sign-in" />
+        </ClerkLoading>
         <SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" />
       </Stack>
     </Container>
