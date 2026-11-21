@@ -3,6 +3,8 @@
 # button that only works on localhost. Never set DEMO in production.
 DEMO=1
 SESSION_SECRET=local-dev-only-change-me
+# Addresses that can sign in with an email code (code shown on screen locally).
+STAFF_EMAILS=staff@example.com
 # Optional, to try real Google sign-in locally:
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=

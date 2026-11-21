@@ -21,7 +21,9 @@ pnpm db:migrate:local
 pnpm dev                            # http://localhost:5173
 ```
 
-Open `http://localhost:5173/dashboard` and choose **Open the demo dashboard**.
+Open `http://localhost:5173/dashboard` and choose **Open the demo dashboard**,
+or sign in with an address from `STAFF_EMAILS` in `.dev.vars`: in demo mode
+the code is shown on screen instead of emailed.
 Local development uses a database file under `.wrangler/` on your computer. It
 never touches production data, and in demo mode no email leaves the machine:
 messages are held in **Emails** in the dashboard.
@@ -40,17 +42,13 @@ smtncargo.com and must not be overwritten.
    `wrangler.jsonc` (`database_id`), then `pnpm db:migrate:remote`.
 2. **Email.** In the Cloudflare dashboard, set up Email Service for
    smtninternational.com so the Worker may send as `MAIL_FROM`.
-3. **Google sign-in.** In Google Cloud Console → APIs & Services → Credentials,
-   create an OAuth client (Web application). Add the redirect URI
-   `https://<your worker address>/auth/callback` (and
-   `http://localhost:5173/auth/callback` to try it locally). Then:
-   ```bash
-   npx wrangler secret put GOOGLE_CLIENT_ID
-   npx wrangler secret put GOOGLE_CLIENT_SECRET
-   npx wrangler secret put SESSION_SECRET   # any long random string
-   ```
+3. **Sign-in.** `npx wrangler secret put SESSION_SECRET` (any long random
+   string). Sign-in codes go out through Email Service, so nothing else is
+   needed. Optional Google sign-in: create an OAuth client in Google Cloud
+   Console with the redirect URI `https://<your worker address>/auth/callback`
+   and add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as secrets.
 4. **Settings.** In `wrangler.jsonc` set `APP_URL` to the public address, and
-   `STAFF_EMAILS` to the Google accounts allowed in (emails or `@domain`).
+   `STAFF_EMAILS` to the staff email addresses allowed in (addresses or `@domain`).
 5. `pnpm deploy`
 
 Never set `DEMO` in production. Demo sign-in also only works on localhost.
@@ -75,7 +73,7 @@ both were committed to the old repository's history.
 | Prices (one source for site, calculator and order form) | `app/lib/pricing.ts` |
 | Database schema | `migrations/` |
 | All database queries | `app/lib/data/d1.server.ts` |
-| Staff sign-in and the staff list check | `app/lib/auth.server.ts` |
+| Staff sign-in (email codes, staff list check) | `app/lib/login-code.server.ts`, `app/lib/auth.server.ts` |
 | Emails | `app/lib/mail/` |
 | Manifest import | `app/lib/import/` |
 | Labels and manifest PDFs | `app/lib/pdf.client.ts` |

@@ -17,6 +17,7 @@ interface SessionData {
   oauthState: string;
   oauthVerifier: string;
   returnTo: string;
+  pendingEmail: string;
 }
 
 function sessionStorage() {

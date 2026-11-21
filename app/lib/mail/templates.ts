@@ -118,3 +118,15 @@ export function deliveryRequestNotice(
     text: `Delivery requested for order ${code}\nType: ${request.kind}\nAddress: ${request.address}\nPhone: ${request.phone}\nNotes: ${request.notes}\n${appUrl}/dashboard/orders/${orderId}`,
   };
 }
+
+export function loginCode(code: string): Email {
+  return {
+    subject: `${code} is your SMTN sign-in code`,
+    html: layout({
+      preheader: "Expires in 10 minutes.",
+      heading: "Your sign-in code",
+      body: `<div style="font-size:40px;font-weight:900;letter-spacing:.18em;margin:8px 0 16px">${code}</div>It expires in 10 minutes. If you didn't try to sign in, ignore this email.`,
+    }),
+    text: `Your SMTN sign-in code is ${code}. It expires in 10 minutes.`,
+  };
+}
