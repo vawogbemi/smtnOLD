@@ -1,12 +1,14 @@
-import { Alert, Button, Stack, TextInput, Textarea } from "@mantine/core";
-import { IconArrowLeft, IconBarrel, IconPlane } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { ActionIcon, Alert, Button, Group, NumberInput, Stack, TextInput, Textarea } from "@mantine/core";
+import { IconArrowLeft, IconBarrel, IconCopy, IconPlane, IconPlus, IconTrash } from "@tabler/icons-react";
+import { useEffect, useMemo, useState } from "react";
 import { redirect, useNavigation, useSubmit } from "react-router";
 import { PhoneField } from "~/components/shipping";
 import { requireCustomer } from "~/lib/customer-auth.server";
 import type { DropoffInput } from "~/lib/data/customer-app.server";
+import { boxError, boxLine, emptyBox, parseBoxes, totalCharged } from "~/lib/boxes";
 import { CITY, isEmail, isPhone } from "~/lib/format";
-import type { City, Method } from "~/lib/types";
+import { chargeableWeight, formatMoney, quoteAir, quoteOcean } from "~/lib/pricing";
+import type { BoxInput, City, Method } from "~/lib/types";
 import type { Route } from "./+types/_customer.form";
 export const meta: Route.MetaFunction = () => [
   { title: "Drop-off form — SMTN Cargo" },
@@ -29,6 +31,12 @@ export async function action(args: Route.ActionArgs) {
   const form = await args.request.formData();
   const text = (key: string, max = 200) => String(form.get(key) ?? "").trim().slice(0, max);
   const count = (key: string) => Math.min(50, Math.max(0, Math.round(Number(form.get(key)) || 0)));
+  let sizes: BoxInput[] = [];
+  try {
+    sizes = parseBoxes(JSON.parse(String(form.get("boxSizes") ?? "[]")));
+  } catch {
+    sizes = [];
+  }
 
   const lane = LANES.find((l) => l.value === text("lane")) ?? LANES[0];
   const input: DropoffInput = {
@@ -38,7 +46,7 @@ export async function action(args: Route.ActionArgs) {
     sender: { name: text("senderName", 120), phone: text("senderPhone", 20), email: text("senderEmail").toLowerCase() },
     receiver: { name: text("receiverName", 120), phone: text("receiverPhone", 20), email: text("receiverEmail").toLowerCase() },
     description: text("description", 300),
-    boxes: lane.method === "air" ? count("boxes") : 0,
+    boxSizes: lane.method === "air" ? sizes : [],
     small: lane.method === "ocean" ? count("small") : 0,
     large: lane.method === "ocean" ? count("large") : 0,
     notes: text("notes", 1000),
@@ -52,7 +60,8 @@ export async function action(args: Route.ActionArgs) {
   if (!isPhone(input.receiver.phone)) errors.receiverPhone = "Enter the receiver's full phone number.";
   if (input.receiver.email && !isEmail(input.receiver.email)) errors.receiverEmail = "That email doesn't look right.";
   if (input.description.length < 2) errors.description = "Say what you're sending, e.g. clothes, shoes, foodstuff.";
-  if (lane.method === "air" && input.boxes < 1) errors.boxes = "How many boxes are you bringing?";
+  if (lane.method === "air" && input.boxSizes.length < 1) errors.boxes = "Add at least one box.";
+  else if (lane.method === "air" && input.boxSizes.some(boxError)) errors.boxes = "Every box needs all three sides and its weight.";
   if (lane.method === "ocean" && input.small + input.large < 1) errors.barrels = "How many barrels are you bringing?";
   if (Object.keys(errors).length) return { errors };
 
@@ -65,11 +74,11 @@ export async function action(args: Route.ActionArgs) {
 }
 
 const STEPS = [
-  { title: "Where is it going?", help: "Pick the route. You can change it at the counter if you need to." },
+  { title: "Where is it going?", help: "Pick the route." },
   { title: "About you", help: "We send your reference number and pickup notice here." },
   { title: "Who's picking it up?", help: "Their name as on their ID. They show it at our office." },
-  { title: "What are you sending?", help: "We weigh and measure everything at the counter." },
-  { title: "Check and send", help: "Make sure everything is right. You get a code to show at the counter." },
+  { title: "What are you sending?", help: "Measure each box in inches and weigh it in kilograms. We check them before we approve." },
+  { title: "Check and send", help: "We review your form and approve it. Your reference number shows up in your account." },
 ];
 
 // Which step each server-side error belongs to.
@@ -87,7 +96,7 @@ const ERROR_STEP: Record<string, number> = {
 
 type Person = { name: string; phone: string; email: string };
 
-function checkStep(step: number, v: { sender: Person; receiver: Person; description: string; method: Method; boxes: number; small: number; large: number }) {
+function checkStep(step: number, v: { sender: Person; receiver: Person; description: string; method: Method; boxes: BoxInput[]; small: number; large: number }) {
   const e: Record<string, string> = {};
   if (step === 1) {
     if (v.sender.name.trim().length < 2) e.senderName = "Enter your full name.";
@@ -101,7 +110,12 @@ function checkStep(step: number, v: { sender: Person; receiver: Person; descript
   }
   if (step === 3) {
     if (v.description.trim().length < 2) e.description = "Say what's inside, e.g. clothes, shoes, foodstuff.";
-    if (v.method === "air" && v.boxes < 1) e.boxes = "Add at least one box.";
+    if (v.method === "air" && v.boxes.length < 1) e.boxes = "Add at least one box.";
+    v.boxes.forEach((b, i) => {
+      const err = v.method === "air" && boxError(b);
+      if (err) e[`box${i}`] = err;
+    });
+    if (v.method === "air" && Object.keys(e).some((k) => k.startsWith("box") && k !== "boxes")) e.boxes = "Check the highlighted boxes.";
     if (v.method === "ocean" && v.small + v.large < 1) e.barrels = "Add at least one barrel.";
   }
   return e;
@@ -128,7 +142,7 @@ export default function DropoffForm({ loaderData, actionData }: Route.ComponentP
   const [picked, setPicked] = useState<number | null>(null);
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
-  const [boxes, setBoxes] = useState(1);
+  const [boxes, setBoxes] = useState<BoxInput[]>([emptyBox()]);
   const [barrels, setBarrels] = useState({ small: 0, large: 1 });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -164,7 +178,7 @@ export default function DropoffForm({ loaderData, actionData }: Route.ComponentP
           receiverEmail: receiver.email,
           description,
           notes,
-          boxes: String(boxes),
+          boxSizes: JSON.stringify(boxes),
           small: String(barrels.small),
           large: String(barrels.large),
         },
@@ -179,9 +193,13 @@ export default function DropoffForm({ loaderData, actionData }: Route.ComponentP
     setErrors({});
   };
 
+  const kg = useMemo(() => totalCharged(boxes), [boxes]);
+  const quote = current.method === "air" ? quoteAir(current.from, current.to, kg) : quoteOcean(current.from, current.to, barrels.small, barrels.large);
+  const estimate = quote.shipping > 0 ? formatMoney(quote.shipping, quote.currency) : null;
+
   const packages =
     current.method === "air"
-      ? `${boxes} box${boxes === 1 ? "" : "es"}`
+      ? `${boxes.length} box${boxes.length === 1 ? "" : "es"}`
       : [barrels.small && `${barrels.small} small`, barrels.large && `${barrels.large} large`].filter(Boolean).join(" + ") + " barrel" + (barrels.small + barrels.large === 1 ? "" : "s");
 
   return (
@@ -318,7 +336,15 @@ export default function DropoffForm({ loaderData, actionData }: Route.ComponentP
               />
               <div>
                 {current.method === "air" ? (
-                  <Counter label="Boxes" hint="Any size. We measure them." value={boxes} min={1} onChange={setBoxes} />
+                  <BoxSizes
+                    boxes={boxes}
+                    errors={errors}
+                    onChange={(list) => {
+                      setBoxes(list);
+                      // Clear box errors as soon as they edit; Continue checks again.
+                      setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith("box"))));
+                    }}
+                  />
                 ) : (
                   <>
                     <Counter label="Small barrels" hint="$300 each" value={barrels.small} min={0} onChange={(small) => setBarrels((b) => ({ ...b, small }))} />
@@ -329,6 +355,15 @@ export default function DropoffForm({ loaderData, actionData }: Route.ComponentP
                   <Alert color="red" variant="light" mt="sm">
                     {errors.boxes || errors.barrels}
                   </Alert>
+                )}
+                {estimate && (
+                  <div className="estimate">
+                    <span>
+                      Estimated shipping
+                      {current.method === "air" && <small>{kg} kg charged</small>}
+                    </span>
+                    <b className="num">{estimate}</b>
+                  </div>
                 )}
               </div>
               <Textarea
@@ -354,6 +389,29 @@ export default function DropoffForm({ loaderData, actionData }: Route.ComponentP
               <Review label="From" value={`${sender.name} · ${sender.phone}${sender.email ? ` · ${sender.email}` : ""}`} onEdit={() => setStep(1)} />
               <Review label="To" value={`${receiver.name} · ${receiver.phone}${receiver.email ? ` · ${receiver.email}` : ""}`} onEdit={() => setStep(2)} />
               <Review label="Sending" value={`${packages} · ${description}${notes ? ` · ${notes}` : ""}`} onEdit={() => setStep(3)} />
+              {current.method === "air" && (
+                <Review
+                  label="Box sizes"
+                  value={
+                    <ol className="size-list">
+                      {boxes.map((b, i) => (
+                        <li key={i} className="num">
+                          {boxLine(b)}
+                        </li>
+                      ))}
+                    </ol>
+                  }
+                  onEdit={() => setStep(3)}
+                />
+              )}
+              {estimate && (
+                <div className="ticket-row">
+                  <div>
+                    <small>Estimated shipping</small>
+                    <b className="num">{estimate}</b> · we confirm the price when we approve
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -366,7 +424,7 @@ export default function DropoffForm({ loaderData, actionData }: Route.ComponentP
             </Button>
           )}
           <Button type="submit" size="lg" loading={busy}>
-            {step === STEPS.length - 1 ? "Get my drop-off code" : "Continue"}
+            {step === STEPS.length - 1 ? "Send for approval" : "Continue"}
           </Button>
         </div>
       </form>
@@ -396,7 +454,71 @@ function Counter({ label, hint, value, min, onChange }: { label: string; hint: s
   );
 }
 
-function Review({ label, value, onEdit }: { label: string; value: string; onEdit: () => void }) {
+function BoxSizes({ boxes, onChange, errors }: { boxes: BoxInput[]; onChange: (b: BoxInput[]) => void; errors: Record<string, string> }) {
+  const set = (i: number, key: keyof BoxInput, v: number | string) =>
+    onChange(boxes.map((b, j) => (j === i ? { ...b, [key]: Number(v) || 0 } : b)));
+  return (
+    <Stack gap="sm">
+      {boxes.map((b, i) => {
+        const charged = chargeableWeight(b);
+        return (
+          <fieldset key={i} className="box-card" data-error={errors[`box${i}`] ? true : undefined}>
+            <legend className="box-card-head">
+              <strong>Box {i + 1}</strong>
+              {charged > 0 && <span className="num">{charged} kg charged</span>}
+              {boxes.length > 1 && (
+                <ActionIcon variant="subtle" color="gray" aria-label={`Remove box ${i + 1}`} onClick={() => onChange(boxes.filter((_, j) => j !== i))}>
+                  <IconTrash size={18} />
+                </ActionIcon>
+              )}
+            </legend>
+            <div className="box-card-grid">
+              {(
+                [
+                  ["length", "Length", "in"],
+                  ["width", "Width", "in"],
+                  ["height", "Height", "in"],
+                  ["weight", "Weight", "kg"],
+                ] as const
+              ).map(([key, label, unit]) => (
+                <NumberInput
+                  key={key}
+                  label={label}
+                  rightSection={<span className="box-unit">{unit}</span>}
+                  rightSectionWidth={36}
+                  inputMode="decimal"
+                  min={0}
+                  max={key === "weight" ? 500 : 200}
+                  decimalScale={1}
+                  hideControls
+                  value={b[key] || ""}
+                  onChange={(v) => set(i, key, v)}
+                  error={!!errors[`box${i}`] && !(b[key] > 0)}
+                />
+              ))}
+            </div>
+            {errors[`box${i}`] && <div className="box-card-error">{errors[`box${i}`]}</div>}
+          </fieldset>
+        );
+      })}
+      <Group gap="sm" grow>
+        <Button variant="default" leftSection={<IconPlus size={18} />} onClick={() => onChange([...boxes, emptyBox()])} disabled={boxes.length >= 50}>
+          Add box
+        </Button>
+        <Button
+          variant="subtle"
+          leftSection={<IconCopy size={18} />}
+          onClick={() => onChange([...boxes, { ...boxes[boxes.length - 1] }])}
+          disabled={boxes.length >= 50}
+        >
+          Same again
+        </Button>
+      </Group>
+    </Stack>
+  );
+}
+
+function Review({ label, value, onEdit }: { label: string; value: React.ReactNode; onEdit: () => void }) {
   return (
     <div className="ticket-row">
       <div>

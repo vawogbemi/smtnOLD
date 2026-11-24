@@ -1,4 +1,4 @@
-import type { City, Method } from "../types";
+import type { BoxInput, City, Method } from "../types";
 
 // Queries for the customer self-serve app (/form, /account). Customers are
 // identified by their Clerk user id; everything here is scoped to that id.
@@ -18,7 +18,8 @@ export interface SavedReceiver {
   email: string;
 }
 
-export type DropoffStatus = "waiting" | "done" | "cancelled";
+/** waiting = in the staff queue, done = approved (order created). */
+export type DropoffStatus = "waiting" | "done" | "declined" | "cancelled";
 
 export interface DropoffInput {
   from: City;
@@ -27,13 +28,17 @@ export interface DropoffInput {
   sender: { name: string; phone: string; email: string };
   receiver: { name: string; phone: string; email: string };
   description: string;
-  boxes: number;
+  /** Air only: the customer's own measurements, inches and kg. */
+  boxSizes: BoxInput[];
   small: number;
   large: number;
   notes: string;
 }
 
 export interface Dropoff extends DropoffInput {
+  boxes: number;
+  declineReason: string;
+  reviewedAt: string | null;
   id: number;
   code: string;
   userId: string;
@@ -71,6 +76,9 @@ interface DropoffRow {
   notes: string;
   status: DropoffStatus;
   order_id: number | null;
+  box_sizes: string;
+  decline_reason: string;
+  reviewed_at: string | null;
 }
 
 const toAccount = (r: AccountRow): CustomerAccount => ({
@@ -93,12 +101,24 @@ const toDropoff = (r: DropoffRow): Dropoff => ({
   receiver: { name: r.receiver_name, phone: r.receiver_phone, email: r.receiver_email },
   description: r.description,
   boxes: r.boxes,
+  boxSizes: parseSizes(r.box_sizes),
   small: r.small,
   large: r.large,
   notes: r.notes,
   status: r.status,
   orderId: r.order_id,
+  declineReason: r.decline_reason,
+  reviewedAt: r.reviewed_at,
 });
+
+function parseSizes(json: string): BoxInput[] {
+  try {
+    const list = JSON.parse(json);
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
 
 // No 0/O or 1/I so codes are easy to read out loud.
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -180,8 +200,8 @@ export function customerApp(db: D1Database) {
         await db
           .prepare(
             `INSERT INTO dropoffs (code, user_id, origin, destination, method, sender_name, sender_phone, sender_email,
-               receiver_name, receiver_phone, receiver_email, description, boxes, small, large, notes)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               receiver_name, receiver_phone, receiver_email, description, boxes, box_sizes, small, large, notes)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             code,
@@ -196,7 +216,8 @@ export function customerApp(db: D1Database) {
             input.receiver.phone,
             input.receiver.email,
             input.description,
-            input.boxes,
+            input.boxSizes.length,
+            JSON.stringify(input.boxSizes),
             input.small,
             input.large,
             input.notes,
@@ -245,7 +266,7 @@ export function customerApp(db: D1Database) {
       const { results } = await db
         .prepare(
           `SELECT * FROM dropoffs
-            WHERE status = 'waiting' OR created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-14 days')
+            WHERE status = 'waiting' OR (status <> 'cancelled' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-14 days'))
             ORDER BY status = 'waiting' DESC, id DESC
             LIMIT 200`,
         )
@@ -259,19 +280,41 @@ export function customerApp(db: D1Database) {
     },
 
     /**
-     * Staff turned the drop-off into an order at the counter. The sender was
-     * there in person, so link their account to that customer record now.
+     * Staff approved the drop-off and created its order. Only link the
+     * customer's account to the order's sender record if that record is new
+     * (this is its only order): a phone number typed into a form is not proof
+     * that someone owns another customer's history.
      */
     async completeDropoff(code: string, orderId: number) {
       const dropoff = await this.dropoffByCode(code);
       if (!dropoff || dropoff.status !== "waiting") return;
-      const order = await db.prepare("SELECT sender_id FROM orders WHERE id = ?").bind(orderId).first<{ sender_id: number | null }>();
-      await db.batch([
-        db.prepare("UPDATE dropoffs SET status = 'done', order_id = ? WHERE id = ?").bind(orderId, dropoff.id),
+      const sender = await db
+        .prepare(
+          `SELECT o.sender_id AS id, (SELECT COUNT(*) FROM orders x WHERE x.sender_id = o.sender_id) AS n
+             FROM orders o WHERE o.id = ?`,
+        )
+        .bind(orderId)
+        .first<{ id: number | null; n: number }>();
+      const writes = [
         db
-          .prepare("UPDATE customer_accounts SET customer_id = ? WHERE user_id = ? AND customer_id IS NULL")
-          .bind(order?.sender_id ?? null, dropoff.userId),
-      ]);
+          .prepare("UPDATE dropoffs SET status = 'done', order_id = ?, reviewed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
+          .bind(orderId, dropoff.id),
+      ];
+      if (sender?.id && sender.n === 1) {
+        writes.push(
+          db.prepare("UPDATE customer_accounts SET customer_id = ? WHERE user_id = ? AND customer_id IS NULL").bind(sender.id, dropoff.userId),
+        );
+      }
+      await db.batch(writes);
+    },
+
+    async declineDropoff(code: string, reason: string) {
+      await db
+        .prepare(
+          "UPDATE dropoffs SET status = 'declined', decline_reason = ?, reviewed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE code = ? AND status = 'waiting'",
+        )
+        .bind(reason, code.trim().toUpperCase())
+        .run();
     },
   };
 }

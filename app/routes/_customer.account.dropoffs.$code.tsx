@@ -1,12 +1,13 @@
 import { Anchor, Button, Group, Stack, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
-import { IconArrowLeft, IconMapPin } from "@tabler/icons-react";
-import QRCode from "qrcode";
+import { IconArrowLeft, IconClockHour4, IconMapPin } from "@tabler/icons-react";
 import { Link, redirect, useFetcher, useSearchParams } from "react-router";
 import { HOURS, OFFICES } from "~/components/site";
+import { boxLine, totalCharged } from "~/lib/boxes";
 import { requireCustomer } from "~/lib/customer-auth.server";
-import { settings } from "~/lib/env.server";
+import { getDb } from "~/lib/data/index.server";
 import { CITY, formatDate, referenceCode } from "~/lib/format";
+import { formatMoney, quoteAir, quoteOcean, shippingCurrency } from "~/lib/pricing";
 import type { Route } from "./+types/_customer.account.dropoffs.$code";
 
 export const meta: Route.MetaFunction = ({ data }) => [
@@ -18,14 +19,13 @@ export async function loader(args: Route.LoaderArgs) {
   const { app, userId } = await requireCustomer(args);
   const dropoff = await app.dropoff(userId, args.params.code);
   if (!dropoff || dropoff.status === "cancelled") throw redirect("/account");
-  // Staff scan this at the counter; it opens the order form pre-filled.
-  const qr = await QRCode.toString(`${settings().appUrl}/dashboard/new?dropoff=${dropoff.code}`, {
-    type: "svg",
-    margin: 0,
-    errorCorrectionLevel: "M",
-    color: { dark: "#000000", light: "#ffffff" },
-  });
-  return { dropoff, qr };
+  // Approved: show the price staff set on the order.
+  let price: string | null = null;
+  if (dropoff.status === "done" && dropoff.orderId) {
+    const found = await (await getDb(args.request)).getOrder(dropoff.orderId);
+    if (found) price = formatMoney(found.order.shipping, shippingCurrency(dropoff.from));
+  }
+  return { dropoff, price };
 }
 
 export async function action(args: Route.ActionArgs) {
@@ -36,24 +36,28 @@ export async function action(args: Route.ActionArgs) {
 }
 
 export default function DropoffPass({ loaderData }: Route.ComponentProps) {
-  const { dropoff, qr } = loaderData;
+  const { dropoff, price } = loaderData;
   const [params] = useSearchParams();
   const fetcher = useFetcher();
   const office = OFFICES.find((o) => o.city === CITY[dropoff.from].name);
-  const done = dropoff.status === "done";
-  const packages =
-    dropoff.method === "air"
-      ? `${dropoff.boxes} box${dropoff.boxes === 1 ? "" : "es"}`
-      : [dropoff.small && `${dropoff.small} small`, dropoff.large && `${dropoff.large} large`].filter(Boolean).join(" + ") + " barrel" + (dropoff.small + dropoff.large === 1 ? "" : "s");
+  const { status } = dropoff;
+  const air = dropoff.method === "air";
+  const packages = air
+    ? `${dropoff.boxes} box${dropoff.boxes === 1 ? "" : "es"}`
+    : [dropoff.small && `${dropoff.small} small`, dropoff.large && `${dropoff.large} large`].filter(Boolean).join(" + ") + " barrel" + (dropoff.small + dropoff.large === 1 ? "" : "s");
+  const quote = air ? quoteAir(dropoff.from, dropoff.to, totalCharged(dropoff.boxSizes)) : quoteOcean(dropoff.from, dropoff.to, dropoff.small, dropoff.large);
+  const estimate = quote.shipping > 0 ? formatMoney(quote.shipping, quote.currency) : null;
 
   const cancel = () =>
     modals.openConfirmModal({
       title: "Cancel this drop-off?",
-      children: <Text fz="sm">The code stops working. You can fill in a new form any time.</Text>,
+      children: <Text fz="sm">We take it out of the queue. You can fill in a new form any time.</Text>,
       labels: { confirm: "Cancel drop-off", cancel: "Keep it" },
       confirmProps: { color: "red" },
       onConfirm: () => fetcher.submit({ intent: "cancel" }, { method: "post" }),
     });
+
+  const band = status === "done" ? "Approved" : status === "declined" ? "Not approved" : "Waiting for approval";
 
   return (
     <div className="cust-narrow" style={{ maxWidth: 460 }}>
@@ -61,38 +65,71 @@ export default function DropoffPass({ loaderData }: Route.ComponentProps) {
         <IconArrowLeft size={14} style={{ verticalAlign: -2 }} /> My orders
       </Anchor>
 
-      {params.get("new") && !done && (
+      {params.get("new") && status === "waiting" && (
         <div style={{ margin: "16px 0 0" }}>
-          <h1 className="cust-h1">You're all set.</h1>
-          <p className="cust-lead">Bring your {dropoff.method === "air" ? "boxes" : "barrels"} in and show this at the counter.</p>
+          <h1 className="cust-h1">Sent.</h1>
+          <p className="cust-lead">Your form is in our queue. Once we approve it, your reference number shows up here and in My orders.</p>
         </div>
       )}
 
       <div className="ticket" style={{ marginTop: 20 }}>
-        <div className="ticket-band">
-          <span>{done ? "Dropped off" : "Drop-off code"}</span>
+        <div className="ticket-band" data-status={status}>
+          <span>{band}</span>
           <b>
             {CITY[dropoff.from].code} → {CITY[dropoff.to].code}
           </b>
         </div>
-        {done ? (
+        {status === "done" ? (
           <Stack p={24} gap={10} align="center">
             <Text className="muted" fw={600}>
               Your reference number
             </Text>
             <div className="ticket-code num">{dropoff.orderId ? referenceCode(dropoff.orderId) : "—"}</div>
+            {price && (
+              <Text fw={700}>
+                Shipping <span className="num">{price}</span>
+              </Text>
+            )}
+            <Text fz="sm" className="muted" ta="center" maw={320}>
+              Bring your {air ? "boxes" : "barrels"} to our {CITY[dropoff.from].name} office.
+            </Text>
             {dropoff.orderId && (
               <Button component={Link} to={`/tracking/${dropoff.orderId}`} size="md" mt={6}>
                 Track this order
               </Button>
             )}
           </Stack>
+        ) : status === "declined" ? (
+          <Stack p={24} gap={10}>
+            <Text fw={800} fz={20} lh={1.2}>
+              We couldn't approve this form.
+            </Text>
+            {dropoff.declineReason && <Text className="delivery-note">{dropoff.declineReason}</Text>}
+            <Text fz="sm" className="muted">
+              Fix what's needed and send a new form, or call the office.
+            </Text>
+            <Button component={Link} to="/form" size="md" mt={6}>
+              Fill in a new form
+            </Button>
+          </Stack>
         ) : (
-          <Stack p="20px 16px 24px" gap={14} align="center">
-            <div className="ticket-qr" dangerouslySetInnerHTML={{ __html: qr }} role="img" aria-label={`QR code for drop-off ${dropoff.code}`} />
-            <div className="ticket-code num">{dropoff.code}</div>
-            <Text fz="sm" className="muted" ta="center" maw={300}>
-              Turn your screen brightness up so it scans first time.
+          <Stack p="22px 20px 24px" gap={12} align="center" className="queue-state">
+            <span className="queue-icon" aria-hidden>
+              <IconClockHour4 size={28} />
+            </span>
+            <Text fw={800} fz={20} ta="center" lh={1.2}>
+              In the queue
+            </Text>
+            <Text fz="sm" className="muted" ta="center" maw={320}>
+              We check your {air ? "box sizes and weights" : "barrels"} and the price, then approve it.
+            </Text>
+            {estimate && (
+              <Text fw={700} ta="center">
+                Estimated shipping <span className="num">{estimate}</span>
+              </Text>
+            )}
+            <Text fz="xs" className="muted num">
+              Form {dropoff.code}
             </Text>
           </Stack>
         )}
@@ -103,6 +140,20 @@ export default function DropoffPass({ loaderData }: Route.ComponentProps) {
             {packages} · {dropoff.description}
           </div>
         </div>
+        {air && dropoff.boxSizes.length > 0 && (
+          <div className="ticket-row">
+            <div>
+              <small>Box sizes you sent</small>
+              <ol className="size-list">
+                {dropoff.boxSizes.map((b, i) => (
+                  <li key={i} className="num">
+                    {boxLine(b)}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
         <div className="ticket-row">
           <div>
             <small>From</small>
@@ -125,7 +176,7 @@ export default function DropoffPass({ loaderData }: Route.ComponentProps) {
         )}
       </div>
 
-      {office && !done && (
+      {office && status !== "declined" && (
         <a className="order-card" href={`https://maps.google.com/?q=${encodeURIComponent(office.address)}`} target="_blank" rel="noreferrer" style={{ marginTop: 14 }}>
           <Group gap={12} wrap="nowrap" align="flex-start">
             <IconMapPin size={20} style={{ flexShrink: 0, marginTop: 2, color: "var(--blue)" }} />
@@ -142,10 +193,10 @@ export default function DropoffPass({ loaderData }: Route.ComponentProps) {
         </a>
       )}
 
-      {!done && (
+      {status === "waiting" && (
         <Group justify="space-between" mt="lg">
           <Text fz="xs" className="muted">
-            Filled in {formatDate(dropoff.createdAt, true)}
+            Sent {formatDate(dropoff.createdAt, true)}
           </Text>
           <Button variant="subtle" color="red" size="compact-sm" onClick={cancel} loading={fetcher.state !== "idle"}>
             Cancel drop-off

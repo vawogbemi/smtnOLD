@@ -46,12 +46,13 @@ export const meta: Route.MetaFunction = () => [{ title: "New order — SMTN Carg
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireStaff(request);
-  // Opened from a customer's drop-off QR code: start from what they filled in.
+  // Opened from the drop-off queue: start from what the customer sent.
   const code = new URL(request.url).searchParams.get("dropoff");
   if (!code) return { dropoff: null, dropoffError: null };
   const dropoff = await customerApp(cf.env.DB).dropoffByCode(code);
   if (!dropoff) return { dropoff: null, dropoffError: `No drop-off form with code ${code.toUpperCase()}.` };
   if (dropoff.status === "done" && dropoff.orderId) throw redirect(`/dashboard/orders/${dropoff.orderId}`);
+  if (dropoff.status === "declined") return { dropoff: null, dropoffError: `Drop-off ${dropoff.code} was declined.` };
   if (dropoff.status !== "waiting") return { dropoff: null, dropoffError: `The customer cancelled drop-off ${dropoff.code}.` };
   return { dropoff, dropoffError: null };
 }
@@ -95,7 +96,9 @@ function NewOrderForm({ loaderData, actionData }: Route.ComponentProps) {
   const [description, setDescription] = useState(dropoff?.description ?? "");
   const [notes, setNotes] = useState(dropoff?.notes ?? "");
   const [boxes, setBoxes] = useState<BoxInput[]>(() =>
-    Array.from({ length: Math.max(1, dropoff?.method === "air" ? dropoff.boxes : 1) }, emptyBox),
+    dropoff?.method === "air" && dropoff.boxSizes.length
+      ? dropoff.boxSizes.map((b) => ({ ...b }))
+      : Array.from({ length: Math.max(1, dropoff?.method === "air" ? dropoff.boxes : 1) }, emptyBox),
   );
   const [barrels, setBarrels] = useState(dropoff?.method === "ocean" ? { small: dropoff.small, large: dropoff.large } : { small: 0, large: 1 });
   const [paid, setPaid] = useState(false);
@@ -148,12 +151,13 @@ function NewOrderForm({ loaderData, actionData }: Route.ComponentProps) {
   return (
     <>
       <PageHeader
-        title={dropoff ? `New order from drop-off ${dropoff.code}` : "New order"}
+        title={dropoff ? `Approve drop-off ${dropoff.code}` : "New order"}
         description="Orders join the open shipment on their route. Box numbers are assigned when you save."
       />
       {dropoff && (
-        <Alert color="blue" variant="light" mb="lg" title="Filled in by the customer">
-          Check their ID, then weigh and measure {dropoff.method === "air" ? `the ${dropoff.boxes} box${dropoff.boxes === 1 ? "" : "es"}` : "the barrels"}. Creating the order links it to their account.
+        <Alert color="blue" variant="light" mb="lg" title="Sent by the customer">
+          {dropoff.method === "air" ? "The box sizes and weights are theirs. " : ""}Check everything and the price, then approve. Approving creates the order and puts the
+          reference number in their account.
         </Alert>
       )}
       {dropoffError && (
@@ -359,7 +363,7 @@ function NewOrderForm({ loaderData, actionData }: Route.ComponentProps) {
               )}
               <Checkbox label="Paid at drop-off" checked={paid} onChange={(e) => setPaid(e.currentTarget.checked)} />
               <Button size="md" onClick={save} loading={busy}>
-                Create order
+                {dropoff ? "Approve and create order" : "Create order"}
               </Button>
               <Text fz="xs" className="muted">
                 {sender.email || receiver.email

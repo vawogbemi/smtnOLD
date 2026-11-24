@@ -891,6 +891,119 @@
   height: 100%;
 }
 
+/* Drop-off status on the ticket band and stubs. */
+.ticket-band[data-status="waiting"] {
+  background: var(--blue);
+}
+.ticket-band[data-status="declined"] {
+  background: #c92a2a;
+}
+.stub[data-declined] .stub-code {
+  background: #c92a2a;
+}
+.queue-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--c-blue-soft, #eef4fd);
+  color: var(--blue);
+}
+.size-list {
+  margin: 2px 0 0;
+  padding-left: 1.4em;
+}
+.size-list li + li {
+  margin-top: 2px;
+}
+
+/* Box sizes on /form: one card per box, four fields in a 2 x 2 grid. */
+.box-card {
+  margin: 0;
+  min-width: 0;
+  padding: 10px 14px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+}
+.box-card[data-error] {
+  border-color: var(--mantine-color-red-6, #e03131);
+}
+.box-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  float: left; /* lets the legend sit inside the border like a normal row */
+  min-height: 34px;
+  margin-bottom: 6px;
+}
+.box-card-head strong {
+  font-stretch: 125%;
+}
+.box-card-head span {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--blue);
+}
+.box-card-head span:last-child {
+  margin-right: 0;
+}
+.box-card-head span + button {
+  margin-left: 0;
+}
+.box-card-head strong + button {
+  margin-left: auto;
+}
+.box-card-grid {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+@media (min-width: 560px) {
+  .box-card-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.box-unit {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.box-card-error {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--mantine-color-red-7, #c92a2a);
+}
+.estimate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: #fff;
+}
+.estimate span {
+  font-weight: 700;
+}
+.estimate small {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+  opacity: 0.7;
+}
+.estimate b {
+  font-size: 22px;
+  font-weight: 900;
+  font-stretch: 125%;
+}
+
 /* ------------------------------------------------------------ receivers */
 
 .person {
