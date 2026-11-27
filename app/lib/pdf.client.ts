@@ -65,9 +65,9 @@ export async function printLabels(order: Order, shipment: Shipment, boxes: Box[]
     doc.setFontSize(30);
     doc.text(referenceCode(order.id), 0.22, 3.25);
     doc.setFont("helvetica", "normal");
+    // Contents are deliberately left off: a box label shouldn't advertise what's inside.
     doc.setFontSize(8);
-    doc.text(fit(order.description, 40), 0.22, 3.5);
-    doc.text("Scan to track", 0.22, 3.72);
+    doc.text("Scan to track", 0.22, 3.5);
     doc.addImage(qr, "PNG", W - 1.62, 2.72, 1.4, 1.4);
 
     doc.line(0, 4.3, W, 4.3);
