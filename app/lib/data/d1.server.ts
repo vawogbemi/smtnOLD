@@ -6,6 +6,7 @@ import type {
   CustomerSummary,
   DeliveryJob,
   DeliveryRequest,
+  LabelPrint,
   Method,
   NewOrderInput,
   Order,
@@ -126,6 +127,22 @@ const toBox = (row: BoxRow): Box => ({
   width: row.width,
   height: row.height,
   weight: row.weight,
+});
+
+interface LabelPrintRow {
+  order_id: number;
+  number: number;
+  times: number;
+  first_printed_at: string;
+  last_printed_at: string;
+}
+
+const toLabelPrint = (row: LabelPrintRow): LabelPrint => ({
+  orderId: row.order_id,
+  number: row.number,
+  times: row.times,
+  firstPrintedAt: row.first_printed_at,
+  lastPrintedAt: row.last_printed_at,
 });
 
 const now = () => new Date().toISOString();
@@ -330,6 +347,35 @@ export function d1Store(db: D1Database): DataStore {
       return rows.map(toBox);
     },
 
+    async labelPrints(scope) {
+      const rows =
+        "orderId" in scope
+          ? await all<LabelPrintRow>("SELECT * FROM label_prints WHERE order_id = ?", scope.orderId)
+          : await all<LabelPrintRow>(
+              `SELECT p.* FROM label_prints p JOIN orders o ON o.id = p.order_id
+               WHERE o.shipment_id = ?`,
+              scope.shipmentId,
+            );
+      return rows.map(toLabelPrint);
+    },
+
+    async recordLabelPrints(labels) {
+      if (!labels.length) return;
+      const at = now();
+      await db.batch(
+        labels.map((l) =>
+          db
+            .prepare(
+              `INSERT INTO label_prints (order_id, number, times, first_printed_at, last_printed_at)
+               VALUES (?, ?, 1, ?, ?)
+               ON CONFLICT (order_id, number)
+               DO UPDATE SET times = times + 1, last_printed_at = excluded.last_printed_at`,
+            )
+            .bind(l.orderId, l.number, at, at),
+        ),
+      );
+    },
+
     async createOrder(input: NewOrderInput) {
       // Sender: reuse by phone, keep their email current.
       let sender = await first<{ id: number; email: string }>(
@@ -474,6 +520,7 @@ export function d1Store(db: D1Database): DataStore {
       await db.batch([
         db.prepare("DELETE FROM boxes WHERE order_id = ?").bind(id),
         db.prepare("DELETE FROM delivery_requests WHERE order_id = ?").bind(id),
+        db.prepare("DELETE FROM label_prints WHERE order_id = ?").bind(id),
         db.prepare("DELETE FROM orders WHERE id = ?").bind(id),
         db
           .prepare("UPDATE shipments SET packages = MAX(0, packages - ?) WHERE id = ?")

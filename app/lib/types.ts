@@ -40,6 +40,15 @@ export interface Box {
   weight: number;
 }
 
+/** A label that has been printed at least once (see app/lib/labels.ts). */
+export interface LabelPrint {
+  orderId: number;
+  number: number;
+  times: number;
+  firstPrintedAt: string;
+  lastPrintedAt: string;
+}
+
 /** An order is a row in the `references` table: one sender's consignment. */
 export interface Order {
   id: number;

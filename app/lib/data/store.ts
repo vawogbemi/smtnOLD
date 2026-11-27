@@ -5,6 +5,7 @@ import type {
   DeliveryJob,
   DeliveryRequest,
   EmailRecord,
+  LabelPrint,
   CustomerSummary,
   DashboardStats,
   NewOrderInput,
@@ -34,6 +35,10 @@ export interface DataStore {
   recentOrders(limit: number): Promise<OrderWithShipment[]>;
   getOrder(id: number): Promise<{ order: OrderWithShipment; boxes: Box[] } | null>;
   boxesForShipment(id: number): Promise<Box[]>;
+  /** Labels printed at least once, for one shipment or one order. */
+  labelPrints(scope: { shipmentId: number } | { orderId: number }): Promise<LabelPrint[]>;
+  /** Adds one print to each label (creating its row on the first print). */
+  recordLabelPrints(labels: { orderId: number; number: number }[]): Promise<void>;
   createOrder(input: NewOrderInput): Promise<Order>;
   updateOrder(id: number, patch: OrderPatch): Promise<void>;
   /** Each order has its own receiver record, so this only changes this order. */

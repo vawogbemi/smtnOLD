@@ -7,7 +7,9 @@ Toronto and Lagos. Runs on Cloudflare Workers with a D1 database.
   delivery requests, help, contact.
 - **Staff dashboard** at `/dashboard` (not linked from the site): overview, new
   orders, shipments, customers, manifest import (Word, PDF, CSV), email outbox,
-  printable 4×6 labels with QR codes, PDF manifests, ⌘K search.
+  printable 4×6 labels with QR codes (per order or a whole shipment, with a
+  count of how often each label was printed and a list of the ones never
+  printed), PDF manifests, ⌘K search.
 
 Stack: React Router 7 · React 19 · Mantine 8 · Cloudflare Workers, D1 and Email
 Service.
@@ -66,3 +68,4 @@ Never set `DEMO` in production. Its local-only features also only work on localh
 | Emails | `app/lib/mail/` |
 | Manifest import | `app/lib/import/` |
 | Labels and manifest PDFs | `app/lib/pdf.client.ts` |
+| Which labels an order needs, and print counts | `app/lib/labels.ts`, `label_prints` table |

@@ -32,11 +32,13 @@ import {
 import { useEffect } from "react";
 import { Link, redirect, useFetcher, useSearchParams } from "react-router";
 import { Owed } from "~/components/dash";
+import { LabelPrintBadge, OrderLabelsBadge, useLabelPrinter } from "~/components/labels";
 import { MethodIcon, PaidBadge, StatusBadge } from "~/components/shipping";
 import { requireStaff } from "~/lib/auth.server";
 import { getDb, requireId } from "~/lib/data/index.server";
 import { settings } from "~/lib/env.server";
 import { CITY, formatDate, isEmail, isPhone, referenceCode } from "~/lib/format";
+import { labelsForOrder, validLabelKeys, withPrints } from "~/lib/labels";
 import { sendEmail } from "~/lib/mail/send.server";
 import { orderConfirmation } from "~/lib/mail/templates";
 import { volumetricWeight } from "~/lib/pricing";
@@ -52,8 +54,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const db = await getDb(request);
   const found = await db.getOrder(id);
   if (!found) throw new Response("Not found", { status: 404 });
-  const deliveries = await db.deliveryRequests(id);
-  return { ...found, deliveries, appUrl: settings().appUrl };
+  const [deliveries, prints] = await Promise.all([db.deliveryRequests(id), db.labelPrints({ orderId: id })]);
+  const shipment = found.order.shipment;
+  const labels = shipment ? withPrints(labelsForOrder(found.order, shipment.method, found.boxes), prints) : [];
+  return { ...found, deliveries, labels, appUrl: settings().appUrl };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -97,6 +101,14 @@ export async function action({ request, params }: Route.ActionArgs) {
       await db.updateReceiver(id, { name, phone, email });
       return { receiverSaved: true };
     }
+    case "labels-printed": {
+      const shipment = found.order.shipment;
+      if (!shipment) return { labelsPrinted: 0 };
+      const keys = form.getAll("label").map(String);
+      const printed = validLabelKeys(keys, labelsForOrder(found.order, shipment.method, found.boxes));
+      await db.recordLabelPrints(printed);
+      return { labelsPrinted: printed.length };
+    }
     case "resend": {
       const { order } = found;
       const to = [order.sender?.email ?? "", order.receiver?.email ?? ""].filter(Boolean);
@@ -112,8 +124,9 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function OrderDetail({ loaderData }: Route.ComponentProps) {
-  const { order, boxes, deliveries, appUrl } = loaderData;
+  const { order, boxes, deliveries, labels, appUrl } = loaderData;
   const shipment = order.shipment;
+  const labelPrinter = useLabelPrinter(shipment, [order], appUrl);
   const fetcher = useFetcher<typeof action>();
   const [editing, edit] = useDisclosure(false);
   const [editingReceiver, editReceiver] = useDisclosure(false);
@@ -156,12 +169,6 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
   const optimistic = (intent: string, value: boolean) =>
     fetcher.formData?.get("intent") === intent ? fetcher.formData.get("value") === "true" : value;
 
-  const printLabels = async () => {
-    if (!shipment) return;
-    const { printLabels } = await import("~/lib/pdf.client");
-    await printLabels(order, shipment, boxes, appUrl);
-  };
-
   const confirmDelete = () =>
     modals.openConfirmModal({
       title: `Delete order ${referenceCode(order.id)}?`,
@@ -198,10 +205,16 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
               {shipment && <StatusBadge status={shipment.status} />}
               <PaidBadge paid={order.paid} />
               {order.received && <StatusBadge status={4} staff={false} />}
+              <OrderLabelsBadge labels={labels} />
             </Group>
           </div>
           <Group gap="sm">
-            <Button leftSection={<IconPrinter size={18} />} onClick={printLabels}>
+            <Button
+              leftSection={<IconPrinter size={18} />}
+              onClick={() => labelPrinter.print(labels, `labels-${referenceCode(order.id)}.pdf`)}
+              loading={labelPrinter.busy}
+              disabled={!labels.length}
+            >
               Print labels
             </Button>
             <Button variant="default" leftSection={<IconEdit size={18} />} onClick={edit.open}>
@@ -313,7 +326,7 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
           <Text fw={800} p="md" pb={0}>
             Boxes
           </Text>
-          <Table.ScrollContainer minWidth={560}>
+          <Table.ScrollContainer minWidth={700}>
             <Table>
               <Table.Thead>
                 <Table.Tr>
@@ -321,21 +334,42 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
                   <Table.Th>L × W × H (in)</Table.Th>
                   <Table.Th>Weight</Table.Th>
                   <Table.Th>Size weight</Table.Th>
+                  <Table.Th>Label</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {boxes.map((b) => (
-                  <Table.Tr key={b.id}>
-                    <Table.Td fw={900} className="wide num">
-                      {b.number}
-                    </Table.Td>
-                    <Table.Td className="num">
-                      {b.length} × {b.width} × {b.height}
-                    </Table.Td>
-                    <Table.Td className="num">{b.weight} kg</Table.Td>
-                    <Table.Td className="num muted">{volumetricWeight(b.length, b.width, b.height)} kg</Table.Td>
-                  </Table.Tr>
-                ))}
+                {boxes.map((b) => {
+                  const label = labels.find((l) => l.kind === "box" && l.number === b.number);
+                  return (
+                    <Table.Tr key={b.id}>
+                      <Table.Td fw={900} className="wide num">
+                        {b.number}
+                      </Table.Td>
+                      <Table.Td className="num">
+                        {b.length} × {b.width} × {b.height}
+                      </Table.Td>
+                      <Table.Td className="num">{b.weight} kg</Table.Td>
+                      <Table.Td className="num muted">{volumetricWeight(b.length, b.width, b.height)} kg</Table.Td>
+                      <Table.Td>
+                        {label && (
+                          <Group gap={6} wrap="nowrap">
+                            <LabelPrintBadge label={label} />
+                            <ActionIcon
+                              variant="subtle"
+                              color="gray"
+                              onClick={() => labelPrinter.print([label], `label-${referenceCode(order.id)}-box-${b.number}.pdf`)}
+                              disabled={labelPrinter.busy}
+                              aria-label={`Print the label for box ${b.number}`}
+                              title={`Print box ${b.number}'s label`}
+                            >
+                              <IconPrinter size={16} />
+                            </ActionIcon>
+                          </Group>
+                        )}
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
               </Table.Tbody>
             </Table>
           </Table.ScrollContainer>

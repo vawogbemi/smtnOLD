@@ -1,7 +1,11 @@
 import {
+  ActionIcon,
   Anchor,
+  Badge,
   Button,
   Group,
+  Menu,
+  SegmentedControl,
   Stack,
   Stepper,
   Switch,
@@ -13,10 +17,13 @@ import {
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
-import { IconFileDownload, IconMail, IconPlayerTrackNext } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { IconChevronDown, IconFileDownload, IconMail, IconPlayerTrackNext, IconPrinter } from "@tabler/icons-react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Empty, Owed } from "~/components/dash";
+import { LabelPrintBadge, OrderLabelsBadge, useLabelPrinter } from "~/components/labels";
+import { type LabelWithPrints, labelsForShipment, validLabelKeys, withPrints } from "~/lib/labels";
+import type { Order } from "~/lib/types";
 import { MethodIcon, RouteText } from "~/components/shipping";
 import { requireStaff } from "~/lib/auth.server";
 import { getDb, requireId } from "~/lib/data/index.server";
@@ -32,8 +39,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const db = await getDb(request);
   const shipment = await db.getShipment(id);
   if (!shipment) throw new Response("Not found", { status: 404 });
-  const [orders, boxes] = await Promise.all([db.ordersForShipment(id), db.boxesForShipment(id)]);
-  return { shipment, orders, boxes };
+  const [orders, boxes, prints] = await Promise.all([
+    db.ordersForShipment(id),
+    db.boxesForShipment(id),
+    db.labelPrints({ shipmentId: id }),
+  ]);
+  const labels = withPrints(labelsForShipment(orders, shipment.method, boxes), prints);
+  return { shipment, orders, boxes, labels, appUrl: settings().appUrl };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -51,6 +63,16 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (intent === "paid") await db.setPaid(orderId, value);
     else await db.setReceived(orderId, value);
     return { ok: true };
+  }
+
+  if (intent === "labels-printed") {
+    const shipment = await db.getShipment(id);
+    if (!shipment) throw new Response("Not found", { status: 404 });
+    const [orders, boxes] = await Promise.all([db.ordersForShipment(id), db.boxesForShipment(id)]);
+    const keys = form.getAll("label").map(String);
+    const printed = validLabelKeys(keys, labelsForShipment(orders, shipment.method, boxes));
+    await db.recordLabelPrints(printed);
+    return { labelsPrinted: printed.length };
   }
 
   if (intent === "advance") {
@@ -86,10 +108,17 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function ShipmentDetail({ loaderData }: Route.ComponentProps) {
-  const { shipment, orders, boxes } = loaderData;
+  const { shipment, orders, boxes, labels, appUrl } = loaderData;
   const fetcher = useFetcher<typeof action>();
   const next = STATUSES[shipment.status + 1];
   const withEmail = orders.filter((o) => o.sender?.email || o.receiver?.email).length;
+  const labelPrinter = useLabelPrinter(shipment, orders, appUrl);
+  const unprinted = labels.filter((l) => !l.times);
+  const labelsByOrder = useMemo(() => {
+    const map = new Map<number, LabelWithPrints[]>();
+    for (const l of labels) map.set(l.orderId, [...(map.get(l.orderId) ?? []), l]);
+    return map;
+  }, [labels]);
 
   useEffect(() => {
     const data = fetcher.data;
@@ -145,6 +174,34 @@ export default function ShipmentDetail({ loaderData }: Route.ComponentProps) {
             <Button variant="default" leftSection={<IconFileDownload size={18} />} onClick={downloadManifest} disabled={!orders.length}>
               Manifest PDF
             </Button>
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <Button
+                  variant="default"
+                  leftSection={<IconPrinter size={18} />}
+                  rightSection={<IconChevronDown size={16} />}
+                  loading={labelPrinter.busy}
+                  disabled={!labels.length}
+                >
+                  Print labels
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  rightSection={<Text fz="xs" className="num muted">{labels.length}</Text>}
+                  onClick={() => labelPrinter.print(labels, `labels-shipment-${shipment.id}.pdf`)}
+                >
+                  All labels
+                </Menu.Item>
+                <Menu.Item
+                  rightSection={<Text fz="xs" className="num muted">{unprinted.length}</Text>}
+                  disabled={!unprinted.length}
+                  onClick={() => labelPrinter.print(unprinted, `labels-shipment-${shipment.id}-not-printed.pdf`)}
+                >
+                  Only labels not printed yet
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
             {next && (
               <Button leftSection={<IconPlayerTrackNext size={18} />} onClick={confirmAdvance} loading={fetcher.state !== "idle" && fetcher.formData?.get("intent") === "advance"}>
                 Move to {next.staffLabel}
@@ -162,6 +219,19 @@ export default function ShipmentDetail({ loaderData }: Route.ComponentProps) {
       <Tabs defaultValue="orders" keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="orders">Orders ({orders.length})</Tabs.Tab>
+          <Tabs.Tab
+            value="labels"
+            leftSection={<IconPrinter size={16} />}
+            rightSection={
+              unprinted.length ? (
+                <Badge size="sm" color="orange" variant="filled" className="num" aria-label={`${unprinted.length} not printed`}>
+                  {unprinted.length}
+                </Badge>
+              ) : undefined
+            }
+          >
+            Labels
+          </Tabs.Tab>
           <Tabs.Tab value="message" leftSection={<IconMail size={16} />}>
             Email customers
           </Tabs.Tab>
@@ -176,7 +246,7 @@ export default function ShipmentDetail({ loaderData }: Route.ComponentProps) {
             </Empty>
           ) : (
             <div className="surface" style={{ overflow: "hidden" }}>
-              <Table.ScrollContainer minWidth={820}>
+              <Table.ScrollContainer minWidth={960}>
                 <Table highlightOnHover>
                   <Table.Thead>
                     <Table.Tr>
@@ -184,6 +254,7 @@ export default function ShipmentDetail({ loaderData }: Route.ComponentProps) {
                       <Table.Th>Sender → receiver</Table.Th>
                       <Table.Th>Contents</Table.Th>
                       <Table.Th>{shipment.method === "air" ? "Boxes" : "Barrels"}</Table.Th>
+                      <Table.Th>Labels</Table.Th>
                       <Table.Th>Amount</Table.Th>
                       <Table.Th>Paid</Table.Th>
                       <Table.Th>Picked up</Table.Th>
@@ -216,6 +287,9 @@ export default function ShipmentDetail({ loaderData }: Route.ComponentProps) {
                             : `${o.small} S · ${o.large} L`}
                         </Table.Td>
                         <Table.Td>
+                          <OrderLabelsBadge labels={labelsByOrder.get(o.id) ?? []} />
+                        </Table.Td>
+                        <Table.Td>
                           <Owed shipping={o.shipping} clearance={o.clearance} from={shipment.from} to={shipment.to} />
                         </Table.Td>
                         <Table.Td>
@@ -238,10 +312,125 @@ export default function ShipmentDetail({ loaderData }: Route.ComponentProps) {
             </div>
           )}
         </Tabs.Panel>
+        <Tabs.Panel value="labels" pt="md">
+          <LabelsPanel shipmentId={shipment.id} orders={orders} labels={labels} printer={labelPrinter} />
+        </Tabs.Panel>
         <Tabs.Panel value="message" pt="md">
           <MessageForm withEmail={withEmail} total={orders.length} />
         </Tabs.Panel>
       </Tabs>
+    </Stack>
+  );
+}
+
+type LabelFilter = "unprinted" | "printed" | "all";
+
+/** Every label in the shipment, filterable by whether it has been printed. */
+function LabelsPanel({
+  shipmentId,
+  orders,
+  labels,
+  printer,
+}: {
+  shipmentId: number;
+  orders: Order[];
+  labels: LabelWithPrints[];
+  printer: ReturnType<typeof useLabelPrinter>;
+}) {
+  const unprinted = labels.filter((l) => !l.times).length;
+  const [show, setShow] = useState<LabelFilter>(unprinted ? "unprinted" : "all");
+  const shown = labels.filter((l) => (show === "all" ? true : show === "unprinted" ? !l.times : l.times > 0));
+  const orderById = new Map(orders.map((o) => [o.id, o]));
+  const suffix = show === "all" ? "" : show === "unprinted" ? "-not-printed" : "-reprint";
+
+  if (!labels.length) {
+    return <Empty title="No labels yet">Labels appear here once the shipment has orders.</Empty>;
+  }
+
+  return (
+    <Stack gap="md">
+      <Group justify="space-between" gap="sm">
+        <SegmentedControl
+          value={show}
+          onChange={(v) => setShow(v as LabelFilter)}
+          data={[
+            { value: "unprinted", label: `Not printed (${unprinted})` },
+            { value: "printed", label: `Printed (${labels.length - unprinted})` },
+            { value: "all", label: `All (${labels.length})` },
+          ]}
+        />
+        {shown.length > 0 && (
+          <Button
+            leftSection={<IconPrinter size={18} />}
+            onClick={() => printer.print(shown, `labels-shipment-${shipmentId}${suffix}.pdf`)}
+            loading={printer.busy}
+          >
+            Print {shown.length === labels.length ? "all " : ""}
+            {shown.length} {shown.length === 1 ? "label" : "labels"}
+          </Button>
+        )}
+      </Group>
+      <Text fz="sm" className="muted">
+        A label counts as printed each time its PDF is downloaded.
+      </Text>
+      {shown.length === 0 ? (
+        <Empty title={show === "unprinted" ? "Every label has been printed" : "No labels printed yet"} />
+      ) : (
+        <div className="surface" style={{ overflow: "hidden" }}>
+          <Table.ScrollContainer minWidth={640}>
+            <Table highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Label</Table.Th>
+                  <Table.Th>Order</Table.Th>
+                  <Table.Th>Printed</Table.Th>
+                  <Table.Th>Last printed</Table.Th>
+                  <Table.Th aria-label="Print" />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {shown.map((l) => {
+                  const order = orderById.get(l.orderId);
+                  const name = l.kind === "box" ? `Box ${l.display}` : `Piece ${l.display}`;
+                  return (
+                    <Table.Tr key={`${l.orderId}:${l.number}`}>
+                      <Table.Td fw={800} className="num">
+                        {name}
+                      </Table.Td>
+                      <Table.Td>
+                        <Anchor component={Link} to={`/dashboard/orders/${l.orderId}`} fw={800} className="num">
+                          {referenceCode(l.orderId)}
+                        </Anchor>
+                        <Text fz="xs" className="muted">
+                          to {order?.receiver?.name || "—"}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <LabelPrintBadge label={l} />
+                      </Table.Td>
+                      <Table.Td fz="sm" className="num muted">
+                        {formatDate(l.lastPrintedAt, true)}
+                      </Table.Td>
+                      <Table.Td ta="right">
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray"
+                          onClick={() => printer.print([l], `label-${referenceCode(l.orderId)}-${l.kind}-${l.number}.pdf`)}
+                          disabled={printer.busy}
+                          aria-label={`Print the label for ${name.toLowerCase()} of order ${referenceCode(l.orderId)}`}
+                          title={`Print ${name.toLowerCase()}`}
+                        >
+                          <IconPrinter size={16} />
+                        </ActionIcon>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </div>
+      )}
     </Stack>
   );
 }

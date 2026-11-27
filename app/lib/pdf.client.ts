@@ -2,24 +2,37 @@
 
 import type { Box, Order, Shipment } from "./types";
 import { CITY, METHOD, referenceCode, statusLabel } from "./format";
+import type { Label } from "./labels";
 import { clearanceCurrency, formatMoney, shippingCurrency } from "./pricing";
 
-/** 4 × 6 in thermal labels, one per box, each with a tracking QR code. */
-export async function printLabels(order: Order, shipment: Shipment, boxes: Box[], appUrl: string) {
+/**
+ * 4 × 6 in thermal labels, one page per label, each with a tracking QR code.
+ * `labels` can span several orders of the same shipment.
+ */
+export async function printLabels(
+  shipment: Shipment,
+  orders: Order[],
+  labels: Label[],
+  appUrl: string,
+  fileName: string,
+) {
   const [{ jsPDF }, QRCode] = await Promise.all([import("jspdf"), import("qrcode")]);
   const W = 4;
   const H = 6;
   const doc = new jsPDF({ orientation: "portrait", unit: "in", format: [W, H] });
-  const trackUrl = `${appUrl}/tracking/${order.id}`;
-  const qr = await QRCode.toDataURL(trackUrl, { margin: 0, width: 360, errorCorrectionLevel: "M" });
-  const pieces = boxes.length
-    ? boxes.map((b) => ({ number: String(b.number), detail: `${b.weight} kg · ${b.length}×${b.width}×${b.height} in` }))
-    : Array.from({ length: Math.max(order.packages, 1) }, (_, i) => ({
-        number: `${i + 1}/${order.packages}`,
-        detail: METHOD[shipment.method],
-      }));
+  const orderById = new Map(orders.map((o) => [o.id, o]));
+  const pages = labels.flatMap((piece) => {
+    const order = orderById.get(piece.orderId);
+    return order ? [{ piece, order }] : [];
+  });
+  const qrByOrder = new Map<number, string>();
+  for (const { order } of pages) {
+    if (qrByOrder.has(order.id)) continue;
+    qrByOrder.set(order.id, await QRCode.toDataURL(`${appUrl}/tracking/${order.id}`, { margin: 0, width: 360, errorCorrectionLevel: "M" }));
+  }
 
-  pieces.forEach((piece, i) => {
+  pages.forEach(({ piece, order }, i) => {
+    const qr = qrByOrder.get(order.id) ?? "";
     if (i > 0) doc.addPage([W, H], "portrait");
     doc.setLineWidth(0.02);
 
@@ -74,17 +87,17 @@ export async function printLabels(order: Order, shipment: Shipment, boxes: Box[]
 
     // Box number, big
     doc.setFontSize(8);
-    doc.text(boxes.length ? "BOX" : "PIECE", 0.22, 4.55);
+    doc.text(piece.kind === "box" ? "BOX" : "PIECE", 0.22, 4.55);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(64);
-    doc.text(piece.number, 0.2, 5.45);
+    doc.text(piece.display, 0.2, 5.45);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
     doc.text(piece.detail, W - 0.22, 5.45, { align: "right" });
     doc.text(`Shipment ${shipment.id}`, W - 0.22, 4.55, { align: "right" });
   });
 
-  doc.save(`labels-${referenceCode(order.id)}.pdf`);
+  doc.save(fileName);
 }
 
 /** Landscape manifest for a whole shipment. */
