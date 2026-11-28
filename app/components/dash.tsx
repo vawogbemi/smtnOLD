@@ -1,6 +1,24 @@
-import { Group, Stack, Text, Title } from "@mantine/core";
+import { CopyButton, Group, Stack, Text, Title, Tooltip, UnstyledButton } from "@mantine/core";
+import { IconCheck, IconCopy } from "@tabler/icons-react";
+import { formatPhone } from "~/lib/format";
 import { formatMoney, shippingCurrency, clearanceCurrency } from "~/lib/pricing";
 import type { City } from "~/lib/types";
+
+/** A phone number that copies itself (as +<country><digits>) when clicked. */
+export function CopyPhone({ phone, who }: { phone: string; who: string }) {
+  return (
+    <CopyButton value={phone} timeout={1500}>
+      {({ copied, copy }) => (
+        <Tooltip label={copied ? "Copied" : "Copy"} opened={copied ? true : undefined} color={copied ? "teal" : undefined} position="right" withArrow openDelay={300}>
+          <UnstyledButton className="copy-phone num" onClick={copy} data-copied={copied || undefined} aria-label={`Copy ${who}'s phone number, ${phone}`}>
+            <span>{formatPhone(phone)}</span>
+            {copied ? <IconCheck size={13} aria-hidden /> : <IconCopy size={13} aria-hidden />}
+          </UnstyledButton>
+        </Tooltip>
+      )}
+    </CopyButton>
+  );
+}
 
 export function PageHeader({
   title,

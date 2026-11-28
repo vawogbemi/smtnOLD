@@ -46,6 +46,33 @@ body {
   color: var(--ink-3);
 }
 
+/* Click-to-copy phone numbers in dashboard lists. */
+.copy-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.copy-phone svg {
+  color: var(--ink-3);
+  opacity: 0.6;
+}
+.copy-phone:hover {
+  background: var(--line);
+}
+.copy-phone:hover svg {
+  opacity: 1;
+}
+.copy-phone[data-copied] svg {
+  color: var(--mantine-color-teal-6);
+  opacity: 1;
+}
+
 .surface {
   background: var(--surface);
   border: 1px solid var(--line);

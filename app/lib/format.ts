@@ -93,6 +93,15 @@ export function normalizePhone(country: string, local: string) {
   return digits ? `${country}${digits}` : "";
 }
 
+/** Groups digits for reading: +234 803 123 4567, +1 416 555 0188. Others as stored. */
+export function formatPhone(phone: string) {
+  const ng = phone.match(/^\+234(\d{3})(\d{3})(\d{4})$/);
+  if (ng) return `+234 ${ng[1]} ${ng[2]} ${ng[3]}`;
+  const na = phone.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
+  if (na) return `+1 ${na[1]} ${na[2]} ${na[3]}`;
+  return phone;
+}
+
 export function isPhone(value: string) {
   return /^\+\d{8,15}$/.test(value);
 }

@@ -3,6 +3,7 @@ import {
   Anchor,
   Badge,
   Button,
+  CloseButton,
   Group,
   Menu,
   SegmentedControl,
@@ -17,10 +18,11 @@ import {
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
-import { IconChevronDown, IconFileDownload, IconMail, IconPlayerTrackNext, IconPrinter } from "@tabler/icons-react";
-import { useEffect, useMemo, useState } from "react";
+import { IconChevronDown, IconFileDownload, IconMail, IconPlayerTrackNext, IconPrinter, IconSearch } from "@tabler/icons-react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
-import { Empty, Owed } from "~/components/dash";
+import { CopyPhone, Empty, Owed } from "~/components/dash";
+import { type MatchField, searchOrders } from "~/lib/search";
 import { LabelPrintBadge, OrderLabelsBadge, useLabelPrinter } from "~/components/labels";
 import { type LabelWithPrints, labelsForShipment, validLabelKeys, withPrints } from "~/lib/labels";
 import type { Order } from "~/lib/types";
@@ -119,6 +121,18 @@ export default function ShipmentDetail({ loaderData }: Route.ComponentProps) {
     for (const l of labels) map.set(l.orderId, [...(map.get(l.orderId) ?? []), l]);
     return map;
   }, [labels]);
+
+  const [query, setQuery] = useState("");
+  const searchText = useDeferredValue(query).trim();
+  const searching = searchText !== "";
+  const boxNumbers = useMemo(() => {
+    const map = new Map<number, number[]>();
+    for (const b of boxes) map.set(b.orderId, [...(map.get(b.orderId) ?? []), b.number]);
+    return map;
+  }, [boxes]);
+  const search = useMemo(() => searchOrders(orders, searchText, boxNumbers), [orders, searchText, boxNumbers]);
+  // A new shipment starts with a clear search.
+  useEffect(() => setQuery(""), [shipment.id]);
 
   useEffect(() => {
     const data = fetcher.data;
@@ -245,71 +259,124 @@ export default function ShipmentDetail({ loaderData }: Route.ComponentProps) {
               on this route and it lands here.
             </Empty>
           ) : (
-            <div className="surface" style={{ overflow: "hidden" }}>
-              <Table.ScrollContainer minWidth={960}>
-                <Table highlightOnHover>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Ref</Table.Th>
-                      <Table.Th>Sender → receiver</Table.Th>
-                      <Table.Th>Contents</Table.Th>
-                      <Table.Th>{shipment.method === "air" ? "Boxes" : "Barrels"}</Table.Th>
-                      <Table.Th>Labels</Table.Th>
-                      <Table.Th>Amount</Table.Th>
-                      <Table.Th>Paid</Table.Th>
-                      <Table.Th>Picked up</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {orders.map((o) => (
-                      <Table.Tr key={o.id}>
-                        <Table.Td>
-                          <Anchor component={Link} to={`/dashboard/orders/${o.id}`} fw={800} className="num">
-                            {referenceCode(o.id)}
-                          </Anchor>
-                        </Table.Td>
-                        <Table.Td>
-                          <Text fz="sm" fw={600}>
-                            {o.sender?.name}
-                          </Text>
-                          <Text fz="xs" className="muted">
-                            to {o.receiver?.name}
-                          </Text>
-                        </Table.Td>
-                        <Table.Td maw={220}>
-                          <Text fz="sm" truncate>
-                            {o.description}
-                          </Text>
-                        </Table.Td>
-                        <Table.Td className="num">
-                          {shipment.method === "air"
-                            ? `${o.packages} · ${o.totalWeight} kg`
-                            : `${o.small} S · ${o.large} L`}
-                        </Table.Td>
-                        <Table.Td>
-                          <OrderLabelsBadge labels={labelsByOrder.get(o.id) ?? []} />
-                        </Table.Td>
-                        <Table.Td>
-                          <Owed shipping={o.shipping} clearance={o.clearance} from={shipment.from} to={shipment.to} />
-                        </Table.Td>
-                        <Table.Td>
-                          <ToggleCell orderId={o.id} intent="paid" value={o.paid} label={`Order ${o.id} paid`} />
-                        </Table.Td>
-                        <Table.Td>
-                          <ToggleCell
-                            orderId={o.id}
-                            intent="received"
-                            value={o.received}
-                            label={`Order ${o.id} picked up`}
-                            disabled={shipment.status < 3}
-                          />
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
-            </div>
+            <Stack gap="sm">
+              <Group gap="sm" wrap="nowrap">
+                <TextInput
+                  flex={1}
+                  maw={480}
+                  leftSection={<IconSearch size={16} />}
+                  placeholder="Name, phone, ref, contents or “box 12”"
+                  aria-label="Search this shipment's orders"
+                  value={query}
+                  onChange={(e) => setQuery(e.currentTarget.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setQuery("");
+                  }}
+                  rightSection={query ? <CloseButton size="sm" aria-label="Clear search" onClick={() => setQuery("")} /> : null}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                {searching && (
+                  <Text fz="sm" className="muted num" style={{ whiteSpace: "nowrap" }} aria-live="polite">
+                    {search.matches.length} of {orders.length}
+                  </Text>
+                )}
+              </Group>
+              {searching && search.fuzzy && search.matches.length > 0 && (
+                <Text fz="sm" c="orange.8">
+                  Nothing matches “{searchText}” exactly. These are close.
+                </Text>
+              )}
+              {search.matches.length === 0 ? (
+                <Empty title={`No orders match “${searchText}”`}>
+                  {search.box !== null
+                    ? `No order in this shipment has box ${search.box}. `
+                    : "Try part of a name, the last digits of a phone, or a reference like 1426. "}
+                  <Anchor component="button" type="button" onClick={() => setQuery("")}>
+                    Clear the search
+                  </Anchor>
+                </Empty>
+              ) : (
+                <div className="surface" style={{ overflow: "hidden" }}>
+                  <Table.ScrollContainer minWidth={960}>
+                    <Table highlightOnHover>
+                      <Table.Thead>
+                        <Table.Tr>
+                          <Table.Th>Ref</Table.Th>
+                          <Table.Th>Sender → receiver</Table.Th>
+                          <Table.Th>Contents</Table.Th>
+                          <Table.Th>{shipment.method === "air" ? "Boxes" : "Barrels"}</Table.Th>
+                          <Table.Th>Labels</Table.Th>
+                          <Table.Th>Amount</Table.Th>
+                          <Table.Th>Paid</Table.Th>
+                          <Table.Th>Picked up</Table.Th>
+                        </Table.Tr>
+                      </Table.Thead>
+                      <Table.Tbody>
+                        {search.matches.map(({ order: o, fields }) => {
+                          const hint = matchHint(o, fields, search.box);
+                          return (
+                            <Table.Tr key={o.id}>
+                              <Table.Td>
+                                <Anchor component={Link} to={`/dashboard/orders/${o.id}`} fw={800} className="num">
+                                  {referenceCode(o.id)}
+                                </Anchor>
+                              </Table.Td>
+                              <Table.Td>
+                                <Text fz="sm" fw={600}>
+                                  {o.sender?.name || "—"}
+                                </Text>
+                                {o.sender?.phone && <CopyPhone phone={o.sender.phone} who={`sender ${o.sender.name}`} />}
+                                <Text fz="xs" className="muted" mt={6}>
+                                  to{" "}
+                                  <Text span fz="sm" fw={600} c="var(--ink)">
+                                    {o.receiver?.name || "—"}
+                                  </Text>
+                                </Text>
+                                {o.receiver?.phone && <CopyPhone phone={o.receiver.phone} who={`receiver ${o.receiver.name}`} />}
+                              </Table.Td>
+                              <Table.Td maw={220}>
+                                <Text fz="sm" truncate title={o.description}>
+                                  {o.description}
+                                </Text>
+                                {hint && (
+                                  <Text fz="xs" c="orange.8" truncate title={hint}>
+                                    {hint}
+                                  </Text>
+                                )}
+                              </Table.Td>
+                              <Table.Td className="num">
+                                {shipment.method === "air"
+                                  ? `${o.packages} · ${o.totalWeight} kg`
+                                  : `${o.small} S · ${o.large} L`}
+                              </Table.Td>
+                              <Table.Td>
+                                <OrderLabelsBadge labels={labelsByOrder.get(o.id) ?? []} />
+                              </Table.Td>
+                              <Table.Td>
+                                <Owed shipping={o.shipping} clearance={o.clearance} from={shipment.from} to={shipment.to} />
+                              </Table.Td>
+                              <Table.Td>
+                                <ToggleCell orderId={o.id} intent="paid" value={o.paid} label={`Order ${o.id} paid`} />
+                              </Table.Td>
+                              <Table.Td>
+                                <ToggleCell
+                                  orderId={o.id}
+                                  intent="received"
+                                  value={o.received}
+                                  label={`Order ${o.id} picked up`}
+                                  disabled={shipment.status < 3}
+                                />
+                              </Table.Td>
+                            </Table.Tr>
+                          );
+                        })}
+                      </Table.Tbody>
+                    </Table>
+                  </Table.ScrollContainer>
+                </div>
+              )}
+            </Stack>
           )}
         </Tabs.Panel>
         <Tabs.Panel value="labels" pt="md">
@@ -321,6 +388,17 @@ export default function ShipmentDetail({ loaderData }: Route.ComponentProps) {
       </Tabs>
     </Stack>
   );
+}
+
+const SHOWN_FIELDS: MatchField[] = ["ref", "sender", "senderPhone", "receiver", "receiverPhone", "contents"];
+
+/** Why a row matched, when the reason isn't visible in the row itself. */
+function matchHint(order: Order, fields: MatchField[], box: number | null) {
+  if (box !== null) return `Has box ${box}`;
+  if (fields.some((f) => SHOWN_FIELDS.includes(f))) return null;
+  if (fields.includes("note")) return `Note: ${order.notes}`;
+  if (fields.includes("email")) return "Email matches";
+  return null;
 }
 
 type LabelFilter = "unprinted" | "printed" | "all";
