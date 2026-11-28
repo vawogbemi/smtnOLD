@@ -1,4 +1,4 @@
-import { ActionIcon, Avatar, Badge, Group, Kbd, Stack, Text, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Anchor, Avatar, Badge, Group, Kbd, Stack, Text, UnstyledButton } from "@mantine/core";
 import { Spotlight, spotlight, type SpotlightActionData } from "@mantine/spotlight";
 import {
   IconClipboardList,
@@ -18,8 +18,9 @@ import { requireStaff } from "~/lib/auth.server";
 import { cf } from "~/lib/context.server";
 import { customerApp } from "~/lib/data/customer-app.server";
 import { getDb } from "~/lib/data/index.server";
-import { isDemo } from "~/lib/env.server";
+import { isDemo, isLocalRequest } from "~/lib/env.server";
 import { CITY, referenceCode } from "~/lib/format";
+import { HelpGuide } from "~/components/help-guide";
 import type { Route } from "./+types/dashboard";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -33,6 +34,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
   return {
     user,
+    local: isLocalRequest(request),
     demo: isDemo(request),
     openDeliveries,
     waitingDropoffs,
@@ -60,7 +62,7 @@ const NAV = [
 ];
 
 export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
-  const { user, demo, search, openDeliveries, waitingDropoffs } = loaderData;
+  const { user, local, demo, search, openDeliveries, waitingDropoffs } = loaderData;
   const counts: Record<string, number> = { "/dashboard/deliveries": openDeliveries, "/dashboard/dropoffs": waitingDropoffs };
   const navigate = useNavigate();
 
@@ -91,7 +93,16 @@ export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
 
   return (
     <>
-      {demo && <div className="demo-ribbon">Local development: sample data on this computer. Nothing is emailed.</div>}
+      {local && (
+        <div className="local-ribbon" role="status">
+          <strong>LOCAL TEST ONLY</strong>
+          <span>Saved changes stay on this computer and are not sent to the live database.</span>
+          {demo && <span>Demo emails are held.</span>}
+          <Anchor href="https://www.smtncargo.com/dashboard" target="_blank" rel="noopener noreferrer">
+            Open live dashboard ↗
+          </Anchor>
+        </div>
+      )}
       <div className="dash">
         <aside className="dash-side">
           <Group gap={10} px={8} mb={18}>
@@ -176,6 +187,7 @@ export default function DashboardLayout({ loaderData }: Route.ComponentProps) {
         limit={8}
         searchProps={{ leftSection: <IconSearch size={18} />, placeholder: "Order number, name or phone" }}
       />
+      <HelpGuide />
     </>
   );
 }

@@ -19,8 +19,11 @@ export function settings() {
  * Local-development features (sample data, held emails) need DEMO=1 *and* a localhost request, so a stray DEMO var in
  * production changes nothing.
  */
-export function isDemo(request: Request) {
-  if (!settings().demo) return false;
+export function isLocalRequest(request: Request) {
   const host = new URL(request.url).hostname;
-  return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  return host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "[::1]";
+}
+
+export function isDemo(request: Request) {
+  return settings().demo && isLocalRequest(request);
 }

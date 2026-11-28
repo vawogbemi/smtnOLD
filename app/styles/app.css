@@ -483,13 +483,52 @@ a {
   background: color-mix(in srgb, var(--blue) 4%, transparent);
 }
 
-.demo-ribbon {
-  background: var(--blue);
+.local-ribbon {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  background: #8a2f00;
   color: #ffffff;
   font-weight: 700;
   font-size: 13px;
-  padding: 6px 16px;
+  padding: 9px 16px;
   text-align: center;
+}
+.local-ribbon a {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.local-ribbon a:hover {
+  color: #fff3d6;
+}
+
+.help-guide-button {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 900;
+  box-shadow: 0 3px 14px rgb(0 0 0 / 22%);
+}
+
+.local-guide-note {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--blue) 30%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--blue) 5%, var(--paper));
+}
+
+@media (max-width: 640px) {
+  .help-guide-button {
+    right: 14px;
+    bottom: 82px;
+  }
 }
 
 .print-only {
