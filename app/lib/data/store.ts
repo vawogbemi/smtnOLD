@@ -52,6 +52,8 @@ export interface DataStore {
   ordersForCustomer(id: number): Promise<OrderWithShipment[]>;
   updateCustomer(id: number, patch: { name: string; email: string; phone: string }): Promise<"ok" | "phone-taken">;
   addDeliveryRequest(request: Omit<DeliveryRequest, "id" | "createdAt" | "handled" | "booking"> & { orderId: number }): Promise<void>;
+  /** Starts a courier booking directly from an order reference, without a customer request. */
+  createStaffDelivery(orderId: number, phone: string): Promise<number>;
   deliveryRequests(orderId: number): Promise<DeliveryRequest[]>;
   /** Every delivery request, newest first, open ones before done ones. */
   deliveryJobs(): Promise<DeliveryJob[]>;

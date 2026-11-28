@@ -594,6 +594,18 @@ export function d1Store(db: D1Database): DataStore {
         .run();
     },
 
+    async createStaffDelivery(orderId, phone) {
+      const result = await db
+        .prepare(
+          "INSERT INTO delivery_requests (order_id, kind, address, phone, notes) VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(orderId, "Staff courier", "", phone, "Started by staff from the order reference.")
+        .run();
+      const id = result.meta.last_row_id;
+      if (!id) throw new Error("Could not start the courier booking.");
+      return id;
+    },
+
     async deliveryRequests(orderId) {
       const rows = await all<DeliveryRow>(
         "SELECT * FROM delivery_requests WHERE order_id = ? ORDER BY id DESC",

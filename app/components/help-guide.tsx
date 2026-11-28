@@ -6,17 +6,20 @@ import { Link } from "react-router";
 const AUTO_SHOW_KEY = "smtn-help-guide-until-v3";
 const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000;
 
-const pages = [
+type GuidePage = { title: string; image: string; alt: string; text: string; to: string; link: string; external?: boolean; devOnly?: boolean };
+
+const pages: GuidePage[] = [
   { title: "A refreshed SMTN Cargo", image: "whats-home.jpg", alt: "SMTN Cargo public homepage", text: "The public site has a new ticket-and-tag look, a photo-led home page, and phone-friendly navigation. Customers can find tracking and drop-off options more easily.", to: "/", link: "Open the public site", external: true },
   { title: "Staff sign-in and dashboard", image: "whats-new-order.jpg", alt: "Staff order creation form", text: "Staff now sign in with a shared password and work in the rebuilt Cloudflare dashboard. Create an order to generate its shipment reference and enter box sizes and weights for handling and courier quotes.", to: "/dashboard/shipments/new", link: "Create an order" },
   { title: "Find any shipment quickly", image: "whats-shipment-search.jpg", alt: "Shipment details search in the staff dashboard", text: "Search by customer name, phone, reference, contents, staff note, or box number. Phone numbers can be tapped or clicked to copy them.", to: "/dashboard/shipments", link: "Search shipments" },
   { title: "Update an order’s receiver", image: "whats-receiver-edit.jpg", alt: "Receiver details edit form", text: "Open a shipment reference to correct its receiver name, phone, and email. The shipment manifest also shows each box’s dimensions.", to: "/dashboard/shipments", link: "Open shipments" },
+  { title: "Book a courier right from the reference", image: "whats-order-reference.jpg", alt: "Staff order reference page where a courier booking can be started", text: "Staff can now start a courier booking from an order reference without waiting for the customer to submit a delivery request. Use the prominent Book a delivery button in the Delivery card, enter the destination, compare available rates, and buy the label.", to: "/dashboard/shipments", link: "Open shipment references" },
   { title: "Print labels and review print history", image: "whats-label-history.jpg", alt: "Shipment label history and print controls", text: "Print one box label, every label, or only labels not printed before. Labels leave box contents off the printed label; staff can review print counts and the latest print time.", to: "/dashboard/shipments", link: "Open shipments" },
   { title: "Customer accounts and self-service", image: "whats-customer-account.jpg", alt: "Customer account sign-in page", text: "Customers can sign in to view their orders, manage receivers, open tracking and pickup passes, and start a drop-off request. The screens are designed for phones.", to: "/account", link: "Open customer sign-in" },
   { title: "Review customer drop-offs", image: "whats-dropoffs.jpg", alt: "Staff drop-off request review queue", text: "New drop-offs arrive in a staff approval queue with parcel details and box sizes. Review the request, approve it into a shipment order, or decline it; the QR poster is available to print.", to: "/dashboard/dropoffs", link: "Open drop-offs" },
   { title: "Customers can request delivery", image: "whats-tracking-delivery.jpg", alt: "Customer tracking page with a delivery request option", text: "From a tracking page, a customer can request a courier, Uber, or SMTN driver and provide their delivery address and phone number. The request appears in the staff Deliveries queue.", to: "/dashboard/deliveries", link: "Open deliveries" },
   { title: "Book courier delivery", image: "whats-deliveries.jpg", alt: "Staff Deliveries page showing the current request queue", text: "For a delivery request, staff can review the address and parcel sizes, compare Shippo rates, then buy a label and save its tracking details. The live queue is empty in this screenshot. Shippo booking is configured for Toronto; Lagos courier service is not configured. Live labels charge the Shippo account.", to: "/dashboard/deliveries", link: "Open deliveries" },
-  { title: "Localhost is test-only", image: "whats-local-only.jpg", alt: "Local test-only page directing staff to smtncargo.com", text: "Localhost cannot save real cargo records. Attempts to create records show a message with a link to the live site. Use smtncargo.com for all customer and shipment work.", to: "https://smtncargo.com", link: "Open the live site", external: true },
+  { title: "Localhost is test-only", image: "whats-local-only.jpg", alt: "Local test-only page directing staff to smtncargo.com", text: "Localhost cannot save real cargo records. Attempts to create records show a message with a link to the live site. Use smtncargo.com for all customer and shipment work.", to: "https://smtncargo.com", link: "Open the live site", external: true, devOnly: true },
 ];
 
 /** A visual feature tour shown on dashboard visits for its first two weeks. */
@@ -37,7 +40,8 @@ export function HelpGuide() {
     }
   }, []);
 
-  const active = pages[pageIndex];
+  const tourPages = import.meta.env.DEV ? pages : pages.filter((page) => !page.devOnly);
+  const active = tourPages[pageIndex];
   const destination = active.external
     ? <Anchor href={active.to} target="_blank" rel="noopener noreferrer" size="sm" mt={8} display="inline-block">{active.link} ↗</Anchor>
     : <Anchor component={Link} to={active.to} size="sm" mt={8} display="inline-block">{active.link} ↗</Anchor>;
@@ -47,9 +51,8 @@ export function HelpGuide() {
       <ActionIcon className="help-guide-button" variant="filled" color="smtn" size="lg" radius="xl" aria-label="Open help and feature tour" title="Help and feature tour" onClick={() => setOpened(true)}>
         <IconHelpCircle size={21} />
       </ActionIcon>
-      <Modal opened={opened} onClose={() => setOpened(false)} title={<Title order={2} fz="h3">What’s new</Title>} centered size="xl" closeOnClickOutside={false} closeOnEscape={false} closeButtonProps={{ "aria-label": "Close guide and continue" }} overlayProps={{ backgroundOpacity: 0.6, blur: 2 }}>
+      <Modal opened={opened} onClose={() => setOpened(false)} title={<Title order={2} fz="h3">What’s new</Title>} centered size="xl" closeOnClickOutside closeOnEscape={false} closeButtonProps={{ "aria-label": "Close guide and continue" }} overlayProps={{ backgroundOpacity: 0.6, blur: 2 }}>
         <Stack gap="md">
-          <Text c="dimmed">Recent updates from the last few weeks. Use Previous and Next to explore each feature. Close with the <strong>×</strong> to continue; this guide returns on dashboard visits for the next 14 days.</Text>
           <img className="whats-new-screenshot" src={`/screenshots/${active.image}`} alt={active.alt} />
           <div>
             <Group gap="xs"><Badge color="smtn" variant="light">NEW</Badge><Title order={3} fz="md">{active.title}</Title></Group>
@@ -58,13 +61,15 @@ export function HelpGuide() {
           </div>
           <Group justify="space-between">
             <Button variant="default" leftSection={<IconArrowLeft size={16} />} disabled={pageIndex === 0} onClick={() => setPageIndex((index) => Math.max(0, index - 1))}>Previous</Button>
-            <Text size="sm" c="dimmed">{pageIndex + 1} of {pages.length}</Text>
-            {pageIndex < pages.length - 1 ? <Button rightSection={<IconArrowRight size={16} />} onClick={() => setPageIndex((index) => Math.min(pages.length - 1, index + 1))}>Next</Button> : <Button onClick={() => setOpened(false)}>Done</Button>}
+            <Text size="sm" c="dimmed">{pageIndex + 1} of {tourPages.length}</Text>
+            {pageIndex < tourPages.length - 1 ? <Button rightSection={<IconArrowRight size={16} />} onClick={() => setPageIndex((index) => Math.min(tourPages.length - 1, index + 1))}>Next</Button> : <Button onClick={() => setOpened(false)}>Done</Button>}
           </Group>
-          <section className="local-guide-note">
-            <Title order={3} fz="sm">Using localhost?</Title>
-            <Text size="sm" mt={4}>Localhost is for testing only. It cannot save real order, customer, drop-off, or delivery records. Use <Anchor href="https://smtncargo.com" target="_blank" rel="noopener noreferrer">smtncargo.com</Anchor> for live work.</Text>
-          </section>
+          {import.meta.env.DEV && (
+            <section className="local-guide-note">
+              <Title order={3} fz="sm">Using localhost?</Title>
+              <Text size="sm" mt={4}>Localhost is for testing only. It cannot save real order, customer, drop-off, or delivery records. Use <Anchor href="https://smtncargo.com" target="_blank" rel="noopener noreferrer">smtncargo.com</Anchor> for live work.</Text>
+            </section>
+          )}
         </Stack>
       </Modal>
     </>

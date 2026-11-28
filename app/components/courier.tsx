@@ -181,9 +181,13 @@ export function BookCourierDrawer({ job, opened, onClose }: { job: DeliveryJob; 
 
           <Stack gap="xs">
             <Text fw={800}>Deliver to</Text>
-            <Text fz="sm" className="muted" style={{ whiteSpace: "pre-wrap" }}>
-              Customer wrote: {job.address}
-            </Text>
+            {job.address ? (
+              <Text fz="sm" className="muted" style={{ whiteSpace: "pre-wrap" }}>
+                Delivery address from request: {job.address}
+              </Text>
+            ) : (
+              <Text fz="sm" className="muted">Enter the delivery destination to get courier quotes.</Text>
+            )}
             <SimpleGrid cols={2} spacing="sm">
               <TextInput label="Name" value={address.name} onChange={edit("name")} required />
               <TextInput label="Phone" value={address.phone} onChange={edit("phone")} required />

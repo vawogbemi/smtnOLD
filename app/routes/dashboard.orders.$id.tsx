@@ -25,13 +25,16 @@ import {
   IconDots,
   IconEdit,
   IconExternalLink,
+  IconArrowLeft,
   IconMailForward,
   IconPrinter,
   IconTrash,
+  IconTruckDelivery,
 } from "@tabler/icons-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, redirect, useFetcher, useSearchParams } from "react-router";
 import { Owed } from "~/components/dash";
+import { BookCourierDrawer, BookingSummary } from "~/components/courier";
 import { LabelPrintBadge, OrderLabelsBadge, useLabelPrinter } from "~/components/labels";
 import { MethodIcon, PaidBadge, StatusBadge } from "~/components/shipping";
 import { requireStaff } from "~/lib/auth.server";
@@ -101,6 +104,13 @@ export async function action({ request, params }: Route.ActionArgs) {
       await db.updateReceiver(id, { name, phone, email });
       return { receiverSaved: true };
     }
+    case "staff-delivery": {
+      if (!found.order.shipment) return { error: "This reference is not linked to a shipment." };
+      const existing = await db.deliveryRequests(id);
+      const available = existing.find((delivery) => !delivery.booking && !delivery.handled);
+      const deliveryId = available?.id ?? await db.createStaffDelivery(id, found.order.receiver?.phone ?? "");
+      return { staffDeliveryId: deliveryId };
+    }
     case "labels-printed": {
       const shipment = found.order.shipment;
       if (!shipment) return { labelsPrinted: 0 };
@@ -131,6 +141,10 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
   const [editing, edit] = useDisclosure(false);
   const [editingReceiver, editReceiver] = useDisclosure(false);
   const receiverFetcher = useFetcher<typeof action>();
+  const deliveryFetcher = useFetcher<typeof action>();
+  const [bookingDeliveryId, setBookingDeliveryId] = useState<number | null>(null);
+  const startedDeliveryId = deliveryFetcher.data && "staffDeliveryId" in deliveryFetcher.data ? deliveryFetcher.data.staffDeliveryId : null;
+  const bookingRequest = deliveries.find((delivery) => delivery.id === bookingDeliveryId);
   const receiverError = receiverFetcher.data && "receiverError" in receiverFetcher.data ? receiverFetcher.data.receiverError : undefined;
   const [params, setParams] = useSearchParams();
   const trackUrl = `${appUrl}/tracking/${order.id}`;
@@ -166,6 +180,12 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [receiverFetcher.data, receiverFetcher.state]);
 
+  useEffect(() => {
+    if (deliveryFetcher.state === "idle" && startedDeliveryId && deliveries.some((delivery) => delivery.id === startedDeliveryId)) {
+      setBookingDeliveryId(startedDeliveryId);
+    }
+  }, [deliveryFetcher.state, startedDeliveryId, deliveries]);
+
   const optimistic = (intent: string, value: boolean) =>
     fetcher.formData?.get("intent") === intent ? fetcher.formData.get("value") === "true" : value;
 
@@ -184,10 +204,18 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
 
   return (
     <Stack gap="lg" maw={1100}>
-      <Group justify="space-between" align="flex-start">
-        <Anchor component={Link} to={shipment ? `/dashboard/shipments/${shipment.id}` : "/dashboard/shipments"} fz="sm">
+      <Group justify="space-between" align="center" wrap="wrap">
+        <Button
+          component={Link}
+          to={shipment ? `/dashboard/shipments/${shipment.id}` : "/dashboard/shipments"}
+          variant="default"
+          size="sm"
+          leftSection={<IconArrowLeft size={16} />}
+          className="order-shipment-link"
+        >
           Shipment {order.shipmentId}
-        </Anchor>
+        </Button>
+        <Text fz="sm" className="muted">Order reference · {referenceCode(order.id)}</Text>
       </Group>
 
       <div className="label">
@@ -292,12 +320,26 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
           </Text>
         </div>
         <div className="surface" style={{ padding: 20 }}>
-          <Text fw={800} mb={6}>
-            Delivery requests
-          </Text>
+          <Group justify="space-between" align="flex-start" mb={6}>
+            <div>
+              <Text fw={800}>Delivery</Text>
+              <Text fz="sm" className="muted">Arrange a courier straight from this reference.</Text>
+            </div>
+            <Button
+              leftSection={<IconTruckDelivery size={16} />}
+              loading={deliveryFetcher.state !== "idle"}
+              disabled={!shipment || !!deliveries.find((delivery) => delivery.booking)}
+              onClick={() => deliveryFetcher.submit({ intent: "staff-delivery" }, { method: "post" })}
+            >
+              {deliveries.some((delivery) => delivery.booking) ? "Courier booked" : "Book a delivery"}
+            </Button>
+          </Group>
+          {deliveries.find((delivery) => delivery.booking)?.booking && (
+            <BookingSummary booking={deliveries.find((delivery) => delivery.booking)!.booking!} />
+          )}
           {deliveries.length === 0 ? (
             <Text className="muted" fz="sm">
-              None. Customers can ask for delivery from their tracking page.
+              No customer delivery requests. You can still start a courier booking above.
             </Text>
           ) : (
             deliveries.map((d) => (
@@ -320,6 +362,26 @@ export default function OrderDetail({ loaderData }: Route.ComponentProps) {
           )}
         </div>
       </SimpleGrid>
+
+      {bookingRequest && shipment && (
+        <BookCourierDrawer
+          key={bookingRequest.id}
+          job={{
+            ...bookingRequest,
+            orderId: order.id,
+            receiverName: order.receiver?.name ?? "",
+            receiverPhone: order.receiver?.phone ?? "",
+            receiverEmail: order.receiver?.email ?? "",
+            packages: boxes.length || order.packages,
+            paid: order.paid,
+            received: order.received,
+            status: shipment.status,
+            to: shipment.to,
+          }}
+          opened
+          onClose={() => setBookingDeliveryId(null)}
+        />
+      )}
 
       {shipment?.method === "air" ? (
         <div className="surface" style={{ overflow: "hidden" }}>

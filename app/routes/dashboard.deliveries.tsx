@@ -115,7 +115,9 @@ function Job({ job, onBook }: { job: DeliveryJob; onBook: () => void }) {
             </CopyButton>
           </Group>
         ) : (
-          <Text className="muted">No address: they'll book the {job.kind} themselves.</Text>
+          <Text className="muted">
+            {job.kind === "Staff courier" ? "Address not entered yet. Open Book courier to continue." : `No address: they’ll arrange the ${job.kind} themselves.`}
+          </Text>
         )}
         <Group gap="md">
           <Anchor href={`tel:${job.phone}`} className="num" fz="sm">
@@ -143,7 +145,7 @@ function Job({ job, onBook }: { job: DeliveryJob; onBook: () => void }) {
         </Text>
       </Stack>
       <Stack gap="xs" className="delivery-actions">
-        {!job.booking && job.address && !handled && (
+        {!job.booking && (job.address || job.kind === "Staff courier") && !handled && (
           <Button onClick={onBook} leftSection={<IconTruckDelivery size={16} />}>
             Book courier
           </Button>

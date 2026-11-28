@@ -517,6 +517,19 @@ a {
   box-shadow: 0 3px 14px rgb(0 0 0 / 22%);
 }
 
+.order-shipment-link {
+  border-color: color-mix(in srgb, var(--blue) 24%, var(--line));
+  color: var(--blue);
+  font-weight: 750;
+  box-shadow: 0 2px 8px rgb(23 102 209 / 8%);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.order-shipment-link:hover {
+  border-color: color-mix(in srgb, var(--blue) 48%, var(--line));
+  background: color-mix(in srgb, var(--blue) 6%, var(--paper));
+  transform: translateY(-1px);
+}
+
 .local-guide-note {
   padding: 12px 14px;
   border: 1px solid color-mix(in srgb, var(--blue) 30%, var(--line));
