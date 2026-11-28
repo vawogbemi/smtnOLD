@@ -3,7 +3,7 @@ import { IconArrowLeft, IconArrowRight, IconHelpCircle } from "@tabler/icons-rea
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
-const AUTO_SHOW_KEY = "smtn-help-guide-until-v2";
+const AUTO_SHOW_KEY = "smtn-help-guide-until-v3";
 const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000;
 
 const pages = [
