@@ -5,11 +5,13 @@ import {
   Button,
   Checkbox,
   Group,
+  Modal,
   SegmentedControl,
   Select,
   Stack,
   Table,
   Text,
+  TextInput,
   Tooltip,
 } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
@@ -21,7 +23,7 @@ import { requireStaff } from "~/lib/auth.server";
 import { getDb } from "~/lib/data/index.server";
 import { settings } from "~/lib/env.server";
 import { referenceCode } from "~/lib/format";
-import { FIELDS, type ImportField } from "~/lib/import/fields";
+import { cleanPhone, FIELDS, type ImportField } from "~/lib/import/fields";
 import { ImportError, parseManifest, type ParsedTable } from "~/lib/import/parse.server";
 import { rowToOrder } from "~/lib/import/rows";
 import { sendEmail } from "~/lib/mail/send.server";
@@ -152,12 +154,37 @@ function Preview({ table, commit }: { table: ParsedTable; commit: ReturnType<typ
   const [method, setMethod] = useState<Method>("air");
   const [skip, setSkip] = useState<Set<number>>(new Set());
   const [email, setEmail] = useState(true);
+  const [defaultSenderName, setDefaultSenderName] = useState("");
+  const [defaultSenderPhone, setDefaultSenderPhone] = useState("");
+  const [rowEdits, setRowEdits] = useState<Record<number, { senderName: string; senderPhone: string; receiverName: string; receiverPhone: string; boxes: string; weight: string }>>({});
+  const [editingRow, setEditingRow] = useState<number | null>(null);
+  const [draft, setDraft] = useState<{ senderName: string; senderPhone: string; receiverName: string; receiverPhone: string; boxes: string; weight: string } | null>(null);
   const [from, to] = route.split("-") as [City, City];
 
   const rows = useMemo(
     () =>
-      table.rows.map((row) => {
-        const order = rowToOrder(row, mapping, { from, to, method: from === "toronto" ? method : "air" });
+      table.rows.map((row, index) => {
+        const edit = rowEdits[index];
+        const inputRow = edit ? [...row] : row;
+        const inputMapping = edit ? { ...mapping } : mapping;
+        if (edit) {
+          const values: [ImportField, string][] = [
+            ["senderName", edit.senderName], ["senderPhone", edit.senderPhone],
+            ["receiverName", edit.receiverName], ["receiverPhone", edit.receiverPhone],
+            ["boxes", edit.boxes], ["weight", edit.weight],
+          ];
+          for (const [field, value] of values) {
+            let column = Number(Object.keys(inputMapping).find((key) => inputMapping[Number(key)] === field));
+            if (!Number.isInteger(column)) {
+              column = inputRow.length;
+              inputMapping[column] = field;
+            }
+            inputRow[column] = value;
+          }
+        }
+        const order = rowToOrder(inputRow, inputMapping, { from, to, method: from === "toronto" ? method : "air" });
+        if (!order.sender.name && defaultSenderName) order.sender.name = defaultSenderName.trim();
+        if (!order.sender.phone && defaultSenderPhone) order.sender.phone = cleanPhone(defaultSenderPhone, from === "lagos" ? "+234" : "+1");
         const problems: string[] = [];
         if (!order.sender.name) problems.push("No sender name");
         if (!/^\+\d{8,15}$/.test(order.sender.phone)) problems.push("Sender phone missing or unreadable");
@@ -166,7 +193,7 @@ function Preview({ table, commit }: { table: ParsedTable; commit: ReturnType<typ
         if (order.method === "air" && order.boxes.every((b) => b.weight <= 0)) problems.push("No weight");
         return { order, problems };
       }),
-    [table.rows, mapping, from, to, method],
+    [table.rows, mapping, from, to, method, defaultSenderName, defaultSenderPhone, rowEdits],
   );
   const ready = rows.filter((r, i) => !skip.has(i) && r.problems.length === 0);
   const columnsMapped = new Set(Object.values(mapping).filter(Boolean));
@@ -195,9 +222,13 @@ function Preview({ table, commit }: { table: ParsedTable; commit: ReturnType<typ
           {w}
         </Alert>
       ))}
-      {!columnsMapped.has("senderPhone") && (
-        <Alert color="smtn" title="Which column has the sender's phone?">
-          Pick it in the header row below. Orders are matched to customers by phone.
+      {(!columnsMapped.has("senderName") || !columnsMapped.has("senderPhone")) && (
+        <Alert color="smtn" title="Sender details are missing from this manifest">
+          Enter one shared sender for these rows, or fix sender details individually on rows below. Orders are matched to customers by phone.
+          <Group grow mt="sm">
+            {!columnsMapped.has("senderName") && <TextInput label="Sender name for all rows" value={defaultSenderName} onChange={(e) => setDefaultSenderName(e.currentTarget.value)} />}
+            {!columnsMapped.has("senderPhone") && <TextInput label="Sender phone for all rows" value={defaultSenderPhone} onChange={(e) => setDefaultSenderPhone(e.currentTarget.value)} />}
+          </Group>
         </Alert>
       )}
 
@@ -261,11 +292,27 @@ function Preview({ table, commit }: { table: ParsedTable; commit: ReturnType<typ
                       {problems.length === 0 ? (
                         <Badge color="green">Ready</Badge>
                       ) : (
-                        <Tooltip label={problems.join(". ")} multiline w={240}>
-                          <Badge color="red" variant="outline">
-                            {problems[0]}
-                          </Badge>
-                        </Tooltip>
+                        <Stack gap={4}>
+                          <Tooltip label={problems.join(". ")} multiline w={240}>
+                            <Badge color="red" variant="outline">{problems[0]}</Badge>
+                          </Tooltip>
+                          <Button
+                            size="compact-xs"
+                            variant="subtle"
+                            onClick={() => {
+                              const { order } = rows[i];
+                              setEditingRow(i);
+                              setDraft({
+                                senderName: order.sender.name,
+                                senderPhone: order.sender.phone,
+                                receiverName: order.receiver.name,
+                                receiverPhone: order.receiver.phone,
+                                boxes: String(order.method === "ocean" ? order.large + order.small : order.boxes.length),
+                                weight: String(order.boxes.reduce((sum, box) => sum + box.weight, 0)),
+                              });
+                            }}
+                          >Fix row</Button>
+                        </Stack>
                       )}
                     </Table.Td>
                   </Table.Tr>
@@ -296,6 +343,27 @@ function Preview({ table, commit }: { table: ParsedTable; commit: ReturnType<typ
           </Button>
         </Group>
       </Group>
+
+      {editingRow !== null && draft && (
+        <Modal opened onClose={() => { setEditingRow(null); setDraft(null); }} title={`Complete row ${editingRow + 1}`} centered>
+          <Stack>
+            <TextInput label="Sender name" value={draft.senderName} onChange={(e) => setDraft({ ...draft, senderName: e.currentTarget.value })} required />
+            <TextInput label="Sender phone" value={draft.senderPhone} onChange={(e) => setDraft({ ...draft, senderPhone: e.currentTarget.value })} required />
+            <TextInput label="Receiver name" value={draft.receiverName} onChange={(e) => setDraft({ ...draft, receiverName: e.currentTarget.value })} required />
+            <TextInput label="Receiver phone" value={draft.receiverPhone} onChange={(e) => setDraft({ ...draft, receiverPhone: e.currentTarget.value })} required />
+            <TextInput label={method === "ocean" ? "Number of barrels" : "Number of boxes"} value={draft.boxes} onChange={(e) => setDraft({ ...draft, boxes: e.currentTarget.value })} required />
+            {method === "air" && <TextInput label="Total weight (kg)" value={draft.weight} onChange={(e) => setDraft({ ...draft, weight: e.currentTarget.value })} required />}
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => { setEditingRow(null); setDraft(null); }}>Cancel</Button>
+              <Button onClick={() => {
+                setRowEdits((edits) => ({ ...edits, [editingRow]: draft }));
+                setEditingRow(null);
+                setDraft(null);
+              }}>Save row</Button>
+            </Group>
+          </Stack>
+        </Modal>
+      )}
     </Stack>
   );
 }

@@ -7,8 +7,10 @@ export const FIELDS = {
   receiverName: { label: "Receiver name", aliases: ["receiver", "receiver name", "recipient", "recipient name", "consignee", "consignee name", "to", "beneficiary"] },
   receiverPhone: { label: "Receiver phone", aliases: ["receiver phone", "recipient phone", "consignee phone", "receiver tel", "receiver mobile"] },
   description: { label: "Contents", aliases: ["description", "contents", "content", "items", "goods", "item", "items description"] },
-  boxes: { label: "Number of boxes", aliases: ["boxes", "no of boxes", "number of boxes", "qty", "quantity", "pieces", "pcs", "packages", "number", "box"] },
+  boxes: { label: "Number of boxes", aliases: ["boxes", "no of boxes", "number of boxes", "qty", "quantity", "pieces", "pcs", "packages", "box"] },
+  boxDetails: { label: "Box dimensions and weight", aliases: ["box details", "box dimensions and weight", "box sizes and weight"] },
   weight: { label: "Weight (kg)", aliases: ["weight", "weight kg", "kg", "total weight", "gross weight", "wt"] },
+  shipping: { label: "Shipping charge", aliases: ["shipping", "shipping cost", "total", "total amount"] },
   notes: { label: "Notes", aliases: ["notes", "note", "remarks", "comment", "comments"] },
   paid: { label: "Paid", aliases: ["paid", "payment", "payment status", "status"] },
 } as const;

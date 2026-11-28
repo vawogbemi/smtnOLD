@@ -3,8 +3,10 @@ import { IconArrowLeft, IconArrowRight, IconHelpCircle } from "@tabler/icons-rea
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
-const AUTO_SHOW_KEY = "smtn-help-guide-until-v3";
+const AUTO_SHOW_KEY = "smtn-help-guide-until-v4";
+const LAST_ACTIVITY_KEY = "smtn-help-guide-last-activity-v1";
 const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000;
+const FOUR_HOURS = 4 * 60 * 60 * 1000;
 
 type GuidePage = { title: string; image: string; alt: string; text: string; to: string; link: string; external?: boolean; devOnly?: boolean };
 
@@ -12,6 +14,7 @@ const pages: GuidePage[] = [
   { title: "A refreshed SMTN Cargo", image: "whats-home.jpg", alt: "SMTN Cargo public homepage", text: "The public site has a new ticket-and-tag look, a photo-led home page, and phone-friendly navigation. Customers can find tracking and drop-off options more easily.", to: "/", link: "Open the public site", external: true },
   { title: "Staff sign-in and dashboard", image: "whats-new-order.jpg", alt: "Staff order creation form", text: "Staff now sign in with a shared password and work in the rebuilt Cloudflare dashboard. Create an order to generate its shipment reference and enter box sizes and weights for handling and courier quotes.", to: "/dashboard/shipments/new", link: "Create an order" },
   { title: "Find any shipment quickly", image: "whats-shipment-search.jpg", alt: "Shipment details search in the staff dashboard", text: "Search by customer name, phone, reference, contents, staff note, or box number. Phone numbers can be tapped or clicked to copy them.", to: "/dashboard/shipments", link: "Search shipments" },
+  { title: "Import a manifest", image: "whats-import.jpg", alt: "Manifest upload screen in the SMTN Cargo staff dashboard", text: "Upload a DOCX, PDF, or CSV manifest. Review the detected rows, map its columns, select the route, correct any missing details, and import only the rows marked Ready.", to: "/dashboard/import", link: "Open Import" },
   { title: "Update an order’s receiver", image: "whats-receiver-edit.jpg", alt: "Receiver details edit form", text: "Open a shipment reference to correct its receiver name, phone, and email. The shipment manifest also shows each box’s dimensions.", to: "/dashboard/shipments", link: "Open shipments" },
   { title: "Book a courier right from the reference", image: "whats-order-reference.jpg", alt: "Staff order reference page where a courier booking can be started", text: "Staff can now start a courier booking from an order reference without waiting for the customer to submit a delivery request. Use the prominent Book a delivery button in the Delivery card, enter the destination, compare available rates, and buy the label.", to: "/dashboard/shipments", link: "Open shipment references" },
   { title: "Print labels and review print history", image: "whats-label-history.jpg", alt: "Shipment label history and print controls", text: "Print one box label, every label, or only labels not printed before. Labels leave box contents off the printed label; staff can review print counts and the latest print time.", to: "/dashboard/shipments", link: "Open shipments" },
@@ -22,19 +25,64 @@ const pages: GuidePage[] = [
   { title: "Localhost is test-only", image: "whats-local-only.jpg", alt: "Local test-only page directing staff to smtncargo.com", text: "Localhost cannot save real cargo records. Attempts to create records show a message with a link to the live site. Use smtncargo.com for all customer and shipment work.", to: "https://smtncargo.com", link: "Open the live site", external: true, devOnly: true },
 ];
 
-/** A visual feature tour shown on dashboard visits for its first two weeks. */
+/** A visual feature tour shown after four idle hours during its first two weeks. */
 export function HelpGuide() {
   const [opened, setOpened] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
 
   useEffect(() => {
+    let timer = 0;
     try {
       const stored = localStorage.getItem(AUTO_SHOW_KEY);
       const now = Date.now();
-      if (stored === null) {
-        localStorage.setItem(AUTO_SHOW_KEY, String(now + TWO_WEEKS));
-        setOpened(true);
-      } else if (Number(stored) > now) setOpened(true);
+      let expiresAt = stored === null ? 0 : Number(stored);
+      if (stored === null || !Number.isFinite(expiresAt)) {
+        expiresAt = now + TWO_WEEKS;
+        localStorage.setItem(AUTO_SHOW_KEY, String(expiresAt));
+      }
+      if (expiresAt <= now) return;
+
+      let lastActivity = Number(localStorage.getItem(LAST_ACTIVITY_KEY));
+      if (!Number.isFinite(lastActivity) || lastActivity <= 0) {
+        lastActivity = now;
+        localStorage.setItem(LAST_ACTIVITY_KEY, String(lastActivity));
+      }
+
+      const schedule = () => {
+        window.clearTimeout(timer);
+        if (Date.now() >= expiresAt) return;
+        const remaining = FOUR_HOURS - (Date.now() - lastActivity);
+        if (remaining <= 0) setOpened(true);
+        else timer = window.setTimeout(() => setOpened(true), remaining);
+      };
+
+      let lastWrite = 0;
+      const recordActivity = () => {
+        const activityAt = Date.now();
+        if (activityAt - lastWrite < 10_000) return;
+        lastWrite = activityAt;
+        lastActivity = activityAt;
+        localStorage.setItem(LAST_ACTIVITY_KEY, String(activityAt));
+        schedule();
+      };
+      const syncActivity = (event: StorageEvent) => {
+        if (event.key !== LAST_ACTIVITY_KEY || !event.newValue) return;
+        const nextActivity = Number(event.newValue);
+        if (Number.isFinite(nextActivity)) {
+          lastActivity = nextActivity;
+          schedule();
+        }
+      };
+
+      schedule();
+      const events = ["pointerdown", "keydown", "touchstart", "scroll", "mousemove"] as const;
+      events.forEach((event) => window.addEventListener(event, recordActivity, { passive: true }));
+      window.addEventListener("storage", syncActivity);
+      return () => {
+        window.clearTimeout(timer);
+        events.forEach((event) => window.removeEventListener(event, recordActivity));
+        window.removeEventListener("storage", syncActivity);
+      };
     } catch {
       // Keep the guide available through the Help button if storage is unavailable.
     }

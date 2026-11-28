@@ -134,7 +134,7 @@ async function fromPdf(buffer: ArrayBuffer): Promise<string[][]> {
 
   const headerRow = rows[findHeaderRow(rows.map((r) => r.map((c) => c.text)))] ?? rows[0];
   const columns = headerRow.map((c) => c.x);
-  return rows.map((row) => {
+  const table = rows.map((row) => {
     const cells: string[] = Array(columns.length).fill("");
     for (const cell of row) {
       let best = 0;
@@ -145,6 +145,83 @@ async function fromPdf(buffer: ArrayBuffer): Promise<string[][]> {
     }
     return cells;
   });
+
+  return normalizePositionedPdfRows(table);
+}
+
+/** PDFs often print one shipment across several baselines. Join continuation lines
+ * under the same reference before presenting rows for mapping. */
+function normalizePositionedPdfRows(table: string[][]) {
+  const headerIndex = findHeaderRow(table);
+  const headers = table[headerIndex] ?? [];
+  const boxDetailsIndex = headers.findIndex((header) => /\bbox(?:es)?\b/i.test(header) && /\bweight\b/i.test(header) && /[×x]/i.test(header));
+  if (boxDetailsIndex >= 0) headers[boxDetailsIndex] = "Box details";
+  const headerMapping = guessMapping(headers);
+  const headerCount = headerIndex + 1;
+  const grouped = table.slice(0, headerCount).map((row) => [...row]);
+  let current: string[] | null = null;
+
+  for (const raw of table.slice(headerCount)) {
+    const row = [...raw];
+    if (!row.some((cell) => cell.trim())) continue;
+    const key = row[0]?.trim() ?? "";
+    if (
+      isRepeatedHeader(row, headers) ||
+      (key.toLowerCase() === (headers[0] ?? "").trim().toLowerCase() && Object.values(guessMapping(row)).filter(Boolean).length >= 2)
+    ) continue;
+    if (/^total\b/i.test(key)) continue;
+    if (key) {
+      current = row;
+      grouped.push(current);
+      continue;
+    }
+
+    if (!current) continue;
+    for (let column = 1; column < row.length; column++) {
+      const continuation = row[column]?.trim();
+      if (continuation) current[column] = [current[column], continuation].filter(Boolean).join(" ");
+    }
+  }
+
+  const senderIndex = Number(Object.keys(headerMapping).find((index) => headerMapping[Number(index)] === "senderName"));
+  const receiverIndex = Number(Object.keys(headerMapping).find((index) => headerMapping[Number(index)] === "receiverName"));
+  const senderNameIndex = Number.isInteger(senderIndex) ? senderIndex : -1;
+  const receiverNameIndex = Number.isInteger(receiverIndex) ? receiverIndex : -1;
+  const senderPhoneIndex = ensurePhoneColumn(grouped, headerCount, "senderPhone", "Sender phone");
+  const receiverPhoneIndex = ensurePhoneColumn(grouped, headerCount, "receiverPhone", "Receiver phone");
+
+  for (const row of grouped.slice(headerCount)) {
+    splitPhoneFromName(row, senderNameIndex, senderPhoneIndex);
+    splitPhoneFromName(row, receiverNameIndex, receiverPhoneIndex);
+  }
+
+  return grouped;
+}
+
+function ensurePhoneColumn(table: string[][], headerCount: number, field: "senderPhone" | "receiverPhone", label: string) {
+  const headers = table[headerCount - 1] ?? [];
+  const mapped = guessMapping(headers);
+  const existing = Number(Object.keys(mapped).find((index) => mapped[Number(index)] === field));
+  if (Number.isInteger(existing)) return existing;
+  const index = Math.max(...table.map((row) => row.length), headers.length);
+  headers[index] = label;
+  for (const row of table) while (row.length <= index) row.push("");
+  return index;
+}
+
+function splitPhoneFromName(row: string[], nameIndex: number, phoneIndex: number) {
+  if (nameIndex < 0 || phoneIndex < 0) return;
+  const source = row[nameIndex] ?? "";
+  const candidates = source.match(/\+?\d[\d\s().-]{7,}\d/g) ?? [];
+  const phones = candidates.filter((candidate) => {
+    const digits = candidate.replace(/\D/g, "");
+    return digits.length >= 10 && digits.length <= 15;
+  });
+  if (!phones.length) return;
+  let name = source;
+  for (const phone of phones) name = name.replace(phone, " ");
+  row[nameIndex] = name.replace(/\s+/g, " ").trim();
+  row[phoneIndex] = [row[phoneIndex], ...phones].filter(Boolean).join(" / ");
 }
 
 // --------------------------------------------------------------------- CSV
