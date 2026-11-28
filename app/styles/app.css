@@ -524,49 +524,23 @@ a {
   background: color-mix(in srgb, var(--blue) 5%, var(--paper));
 }
 
-.whats-new-tabs {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-}
-.feature-shot {
-  overflow: hidden;
+.whats-new-screenshot {
+  display: block;
+  width: 100%;
+  max-height: min(42vh, 390px);
+  object-fit: contain;
+  object-position: center;
   border: 1px solid #dce3ed;
   border-radius: 12px;
   background: #f4f7fb;
   box-shadow: 0 6px 20px rgb(20 37 63 / 10%);
 }
-.feature-shot-top {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  height: 34px;
-  padding: 0 12px;
-  background: #fff;
-  border-bottom: 1px solid #e5eaf1;
-}
-.feature-shot-dot { width: 7px; height: 7px; border-radius: 50%; background: #d2d9e3; }
-.feature-shot-brand { margin-left: 10px; color: #141923; font-size: 9px; font-weight: 900; letter-spacing: .07em; }
-.feature-shot-brand span { margin-left: 5px; color: #8490a0; font-size: 8px; }
-.feature-shot-body { display: grid; grid-template-columns: 48px 1fr; min-height: 185px; }
-.feature-shot-side { display: flex; align-items: center; flex-direction: column; gap: 14px; padding: 13px 0; background: #11151c; color: white; font-size: 8px; }
-.feature-shot-side i { display: block; width: 15px; height: 5px; border-radius: 4px; background: #737b88; }
-.feature-shot-main { padding: 16px clamp(12px, 4vw, 28px); color: #252c37; font-size: 11px; }
-.feature-shot-main > div:first-child strong { font-size: 13px; }
-.feature-shot-search, .feature-shot-input { margin: 7px 0; padding: 8px 10px; border: 1px solid #e1e6ee; border-radius: 6px; background: white; color: #697486; }
-.feature-shot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; padding: 6px 9px; border-bottom: 1px solid #e7ebf1; background: white; }
-.feature-shot-row b { color: #242a34; }
-.feature-shot-blue { color: #1766d1; font-weight: 700; }
-.feature-shot-pill { padding: 3px 7px; border-radius: 99px; background: #eaf2ff; color: #1766d1; font-size: 9px; font-weight: 800; }
-.feature-shot-button { display: inline-block; margin-top: 10px; padding: 7px 11px; border-radius: 5px; background: #1766d1; color: white; font-weight: 700; }
-.feature-shot-caption { padding: 6px 12px; border-top: 1px solid #e5eaf1; background: white; color: #7b8493; font-size: 8px; font-weight: 800; letter-spacing: .08em; }
 
 @media (max-width: 640px) {
   .help-guide-button {
     right: 14px;
     bottom: 82px;
   }
-  .feature-shot-body { grid-template-columns: 36px 1fr; }
-  .feature-shot-row { flex-wrap: wrap; }
 }
 
 .print-only {
