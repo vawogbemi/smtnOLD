@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Anchor,
   Alert,
   Badge,
   Button,
@@ -16,6 +17,7 @@ import {
   Title,
 } from "@mantine/core";
 import { IconArrowsExchange, IconPlus, IconTrash } from "@tabler/icons-react";
+import { notifications } from "@mantine/notifications";
 import { useEffect, useMemo, useState } from "react";
 import { redirect, useFetcher, useNavigation, useSubmit } from "react-router";
 import { PageHeader } from "~/components/dash";
@@ -59,6 +61,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export async function action({ request }: Route.ActionArgs) {
   await requireStaff(request);
+  const hostname = new URL(request.url).hostname;
+  if (hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1" || hostname === "[::1]") {
+    return { localWriteBlocked: true as const };
+  }
   const body = (await request.json()) as Record<string, unknown>;
   const { input, errors } = validateOrder(body);
   if (!input) return { errors };
@@ -86,6 +92,15 @@ function NewOrderForm({ loaderData, actionData }: Route.ComponentProps) {
   const { dropoff, dropoffError } = loaderData;
   const submit = useSubmit();
   const busy = useNavigation().state !== "idle";
+  useEffect(() => {
+    if (!actionData?.localWriteBlocked) return;
+    notifications.show({
+      color: "orange",
+      title: "Use the live site",
+      message: <Anchor href="https://smtncargo.com/dashboard/new" target="_blank" rel="noopener noreferrer">Open smtncargo.com to submit this order ↗</Anchor>,
+      autoClose: 8000,
+    });
+  }, [actionData]);
   const errors = actionData?.errors ?? {};
 
   const [from, setFrom] = useState<City>(dropoff?.from ?? "toronto");
